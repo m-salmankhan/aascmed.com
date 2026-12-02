@@ -38,12 +38,12 @@ async function openPage(page, url) {
 async function preparePage(page, url) {
   await openPage(page, url);
   const dismiss = page.getByRole("button", { name: "Dismiss", exact: true });
-  if (await page.locator('a[href^="https://www.zocdoc.com/practice/"]').count()) {
+  if (await page.locator('a.zd-plugin[data-type="book-button"]').count()) {
     await expect(page.locator(bookingScript)).toBeAttached();
-    if (await dismiss.count()) {
-      await dismissBooking(page);
-      await expect(page).toHaveURL(url);
-    }
+  }
+  if (await dismiss.count()) {
+    await dismissBooking(page);
+    await expect(page).toHaveURL(url);
   }
   // Hidden map previews cannot be scrolled into view until their container loads the map.
   for (const map of await page.locator(".lazy-container:visible").all()) {
