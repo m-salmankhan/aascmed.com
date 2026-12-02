@@ -36,7 +36,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@strapi/blocks-react-renderer": "^1.0.2",
     "@strapi/client": "1.6.2",
-    "astro": "6.4.2",
+    "astro": "6.4.8",
     "color": "^5",
     "mapbox-gl": "^3.36.0",
     "moment": "2.31.0",
@@ -44,7 +44,7 @@
     "react": "^18",
     "react-dom": "^18",
     "sharp": "^0.35.5",
-    "vite": "7.3.7"
+    "vite": "8.3.8"
   },
   "resolutions": {
     "sharp": "0.35.5"
