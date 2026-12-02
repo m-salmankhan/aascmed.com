@@ -163,9 +163,21 @@ test(
       assert.equal(sent.body.disclaimer, true);
       assert.equal(sent.body.source_url, `${staticOrigin}/contact/`);
       await openHydrated(page, `${origin}/`);
-      await expect(page.getByRole('button', { name: 'Dismiss', exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Dismiss', exact: true })).toHaveCount(0);
+      const dismissBooking = page.getByRole('button', { name: 'Dismiss', exact: true });
+      const bookingScript = page.locator('script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]');
+      await expect(dismissBooking).toBeVisible();
+      await page.evaluate(() => scrollTo({ top: 650, behavior: 'instant' }));
+      await expect(dismissBooking).toHaveCount(0);
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(dismissBooking).toBeVisible();
+      await dismissBooking.click();
+      await expect(dismissBooking).toHaveCount(0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('bookingBubbleDismissed')), 'true');
+      const reloaded = await page.reload();
+      assert.doesNotMatch(await reloaded.text(), /See available appointment times/);
+      await expect(bookingScript).toBeAttached();
+      await expect(dismissBooking).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Book online', exact: true })).toBeVisible();
       const next = page.getByRole('button', { name: /^next$/i });
       await next.scrollIntoViewIfNeeded();
       const before = await page.locator('.carousel__slide--visible').innerText();
@@ -175,6 +187,10 @@ test(
         .not.toBe(before);
       await page.getByRole('button', { name: /^previous$/i }).click();
       await expect.poll(() => page.locator('.carousel__slide--visible').innerText()).toBe(before);
+      await openHydrated(page, `${origin}/privacy/`);
+      await expect(bookingScript).toBeAttached();
+      await expect(dismissBooking).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Book online', exact: true })).toBeVisible();
       const storedContext = await browser.newContext();
       await storedContext.route('**/*', (route) =>
         ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
@@ -204,6 +220,7 @@ test(
       await expect(
         storedPage.locator('aside').filter({ hasText: 'PUBLISHED ANNOUNCEMENT' }),
       ).toHaveCount(0);
+      await expect(storedPage.getByRole('button', { name: 'Dismiss', exact: true })).toBeVisible();
       assert.deepEqual(
         errors,
         [],
