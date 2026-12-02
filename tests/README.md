@@ -134,7 +134,7 @@ an Astro migration or an independently built candidate has achieved parity.
 
 Install dependencies with `yarn install --frozen-lockfile` and browsers once
 with `yarn playwright install chromium`. CI installs Chromium system dependencies
-too. Node 22 and Yarn 1 are used by the workflow.
+too. The workflow uses Node 24 and Yarn 1.
 
 Source-level unit and contract checks:
 
