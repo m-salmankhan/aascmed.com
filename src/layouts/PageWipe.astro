@@ -29,6 +29,12 @@
       inset: 0;
     }
 
+    html:is([data-page-wipe='out'], [data-page-wipe='hold'], [data-page-wipe='in']),
+    html:is([data-page-wipe='hold'], [data-page-wipe='in']) body,
+    html:is([data-page-wipe='hold'], [data-page-wipe='in'])::view-transition {
+      background-color: var(--page-wipe-green);
+    }
+
     html[data-page-wipe='out']::before,
     html[data-page-wipe='out'] :is(.mobile-menu-content:modal)::before {
       animation: page-wipe-grow 620ms cubic-bezier(0.37, 0, 0.63, 1) both;
@@ -60,9 +66,6 @@
       mix-blend-mode: normal;
     }
 
-    html::view-transition-old(root) {
-      display: none;
-    }
   }
 </style>
 
