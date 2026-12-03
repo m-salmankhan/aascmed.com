@@ -330,7 +330,13 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
         assert.equal(await page.evaluate(() => 'onpagereveal' in window), false);
         await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
       }
+      const root = page.locator('html');
+      const background = await root.evaluate(element => getComputedStyle(element).backgroundColor);
       await page.mouse.click(x, y);
+      if (reducedMotion !== 'reduce') {
+        await expect(root).toHaveAttribute('data-page-wipe', 'out');
+        assert.equal(await root.evaluate(element => getComputedStyle(element).backgroundColor), background);
+      }
       if (width === 390) {
         await expect.poll(() => menu.evaluate(element => getComputedStyle(element, '::before').backgroundColor))
           .toBe('rgb(28, 94, 56)');
