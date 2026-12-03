@@ -19,6 +19,10 @@ export const stylesGlobal: CSSInterpolation = {
         boxSizing: "border-box",
     },
 
+    "html:has(.mobile-menu-content:modal)": {
+        overflow: "hidden",
+    },
+
     // Preserve the user's system selection colours in high-contrast mode.
     "@media (forced-colors: none)": {
         "::selection": {

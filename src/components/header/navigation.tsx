@@ -112,8 +112,58 @@ const stylesNavigation = css`
   .desktop-links { display: none; }
   .mobile-menu { width: 100%; line-height: 1.5625; }
   .mobile-menu-content {
-    transition: max-height 1s ease-in-out;
-    &[data-animating] { overflow: hidden; }
+    position: static;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+
+    &:modal {
+      position: fixed;
+      inset: 0;
+      height: 100%;
+      max-height: none;
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: max(1.25rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+        max(1.25rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+      background: rgba(9, 25, 19, 0.84);
+      color: #fff;
+      backdrop-filter: blur(12px);
+      &::backdrop { background: transparent; }
+      .mobile-menu-bar { display: flex; }
+      ul { gap: 0; justify-content: stretch; }
+      li { border-top: 1px solid rgba(255, 255, 255, 0.2); }
+      li:last-child { border-bottom: 1px solid rgba(255, 255, 255, 0.2); }
+      a { width: 100%; text-align: start; padding: 0.75rem 0.25rem; font-size: 1.125rem; }
+    }
+  }
+  .mobile-menu-panel { max-width: 32rem; margin-inline: auto; }
+  .mobile-menu-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    > svg { width: 10rem; height: 3rem; min-width: 0; fill: currentColor; }
+    button {
+      display: grid;
+      flex: 0 0 auto;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      svg { width: 1rem; height: 1rem; fill: currentColor; }
+      &:hover { background: rgba(255, 255, 255, 0.15); }
+      &:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    }
   }
   .mobile-menu ul { display: grid; gap: 0.25rem; margin: 0; text-align: center; }
   .mobile-menu li {
@@ -121,7 +171,14 @@ const stylesNavigation = css`
     justify-content: center;
     width: auto;
   }
-  .mobile-menu a { width: auto; min-width: 0; max-width: 100%; padding-block: 0.5rem; vertical-align: middle; }
+  .mobile-menu a {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 0.5rem;
+    vertical-align: middle;
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  }
   summary {
     list-style: none;
     cursor: pointer;
@@ -143,7 +200,7 @@ const stylesNavigation = css`
   }
   summary::-webkit-details-marker { display: none; }
   @media (prefers-reduced-motion: reduce) {
-    .brand svg, summary svg, .mobile-menu-content { transition: none; }
+    .brand svg, summary svg { transition: none; }
   }
 
   @container (width < ${navigationRowWidthRem}rem) {
@@ -181,8 +238,7 @@ interface NavigationProps {
   className?: string;
 }
 
-/** Render CSS-first navigation with a generated content-width query and native menu.
- * JavaScript preserves the original menu animation and manages keyboard focus.
+/** Render responsive navigation with a native disclosure fallback and a mobile dialog.
  */
 export function Navigation({ frontPage, className }: NavigationProps) {
   const { title } = useSiteMetadata();
@@ -203,7 +259,15 @@ export function Navigation({ frontPage, className }: NavigationProps) {
       <ul ref={desktopRef} className="desktop-links"><NavigationLinks measured /></ul>
       <details ref={detailsRef} className="mobile-menu" suppressHydrationWarning>
         <summary><FaIcons iconStyle={IconStyles.SOLID} icon="bars" />{navigationToggle.label}</summary>
-        <div className="mobile-menu-content"><ul><NavigationLinks /></ul></div>
+        <dialog open className="mobile-menu-content" aria-label="Mobile menu">
+          <div className="mobile-menu-panel">
+            <div className="mobile-menu-bar">
+              <HorizontalLogo aria-hidden="true" />
+              <button type="button" aria-label="Close menu"><FaIcons iconStyle={IconStyles.SOLID} icon="xmark" /></button>
+            </div>
+            <ul><NavigationLinks /></ul>
+          </div>
+        </dialog>
       </details>
     </nav>
   </div>;

@@ -38,24 +38,6 @@ async function sampleTransform(locator) {
   });
 }
 
-async function sampleTransition(locator) {
-  await expect.poll(() => locator.evaluate(element => element.getAnimations().some(animation => 'transitionProperty' in animation && animation.transitionProperty === 'max-height'))).toBe(true);
-  return locator.evaluate(async element => {
-    const animation = element.getAnimations().find(animation => 'transitionProperty' in animation && animation.transitionProperty === 'max-height');
-    animation.pause();
-    await animation.ready;
-    const timing = animation.effect.getTiming();
-    const frames = [];
-    for (const progress of [0, 0.1, 0.3, 0.5, 0.7, 0.9]) {
-      animation.currentTime = Number(timing.duration) * progress;
-      frames.push({ height: element.getBoundingClientRect().height, maxHeight: parseFloat(getComputedStyle(element).maxHeight) });
-    }
-    animation.finish();
-    await animation.finished;
-    return { duration: timing.duration, easing: animation.effect.getKeyframes()[0].easing, keyframes: animation.effect.getKeyframes().map(frame => frame.maxHeight), frames };
-  });
-}
-
 async function interactionContract(page, origin, legacy) {
   assert.equal((await page.goto(`${origin}/verification-navigation-${legacy ? 'original' : 'current'}/`, { waitUntil: 'domcontentloaded' })).status(), 200);
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
@@ -96,14 +78,13 @@ async function interactionContract(page, origin, legacy) {
   result.toggleResting = await toggle.evaluate(element => { const s = getComputedStyle(element), icon = getComputedStyle(element.querySelector('svg')); return { background: s.backgroundColor, color: s.color, fill: icon.fill, transform: icon.transform }; });
 
   await toggle.click();
-  result.opening = await sampleTransition(panel);
+  await finishAnimations(panel);
   await expect(nav.getByRole('link', { name: 'Our Team', exact: true })).toBeVisible();
   const list = legacy ? panel : panel.locator('ul');
   result.toggleHeight = (await toggle.boundingBox()).height;
   result.expanded = await list.evaluate(element => {
     const links = [...element.querySelectorAll('a')];
-    return { height: element.getBoundingClientRect().height,
-      shortestLink: Math.min(...links.map(link => link.getBoundingClientRect().height)),
+    return { shortestLink: Math.min(...links.map(link => link.getBoundingClientRect().height)),
       links: links.map(link => [link.textContent, link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]) };
   });
   const active = nav.getByRole('link', { name: 'Blog', exact: true });
@@ -114,8 +95,8 @@ async function interactionContract(page, origin, legacy) {
   result.hover = await team.evaluate(a => { const s = getComputedStyle(a); return [s.backgroundColor, s.color, s.borderBottomColor]; });
   await team.focus();
   result.linkFocus = await team.evaluate(a => { const s = getComputedStyle(a); return [s.backgroundColor, s.color, s.borderBottomColor]; });
-  await toggle.click();
-  result.closing = await sampleTransition(panel);
+  await (legacy ? toggle : panel.getByRole('button', { name: 'Close menu' })).click();
+  await finishAnimations(panel);
   await expect(team).toBeHidden();
 
   const skip = page.getByRole('link', { name: 'Skip to main content', exact: true });
@@ -124,7 +105,7 @@ async function interactionContract(page, origin, legacy) {
   return result;
 }
 
-test('navigation preserves the original focus effects and real expand/collapse motion', { timeout: 240000 }, async () => {
+test('navigation opens a full-screen dialog and keeps the existing links and focus effects', { timeout: 240000 }, async () => {
   const cms = await startFixtureCms();
   const env = { ...process.env, STRAPI_API_URL: cms.origin, STRAPI_TOKEN: fixtureToken, STRAPI_MEDIA_ORIGINS: cms.origin, ASTRO_CONTENT_MODE: 'published', PUBLIC_MAPBOX_API_KEY: '' };
   const created = [];
@@ -161,73 +142,99 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
     page.on('pageerror', error => errors.push(error.message));
     const originalContract = await interactionContract(page, origin, true);
     const currentContract = await interactionContract(page, origin, false);
-    // Compare effects and intermediate frames, not just final open attributes.
+    // The header and link focus styles are shared with the original navigation.
     for (const key of ['logoFocusAnimation', 'logoBlurAnimation', 'logoPressAnimation', 'logoReleaseAnimation', 'iconFocusAnimation', 'iconBlurAnimation', 'logoMotion', 'logoFocused', 'logoPressed', 'logoResting', 'toggleFocused', 'toggleResting', 'hover', 'activeHover', 'linkFocus', 'skipFocus']) {
       assert.deepEqual(currentContract[key], originalContract[key], key);
     }
     assert.equal(currentContract.logoFocused, 'matrix(0.8, 0, 0, 0.8, 0, 0)', 'logo actually scales on focus');
-    for (const direction of ['opening', 'closing']) {
-      const before = originalContract[direction], after = currentContract[direction];
-      assert.equal(after.duration, before.duration, `${direction}: original duration`);
-      assert.equal(after.easing, before.easing, `${direction}: original easing`);
-      assert.deepEqual(after.keyframes, before.keyframes, `${direction}: original max-height range`);
-      for (let i = 0; i < before.frames.length; i++) {
-        const expectedHeight = Math.min(before.frames[i].height, currentContract.expanded.height);
-        assert.ok(Math.abs(after.frames[i].height - expectedHeight) < 1, `${direction}: visible height at frame ${i} should be ${expectedHeight}px, got ${after.frames[i].height}px`);
-      }
-    }
     assert.deepEqual(currentContract.expanded.links, originalContract.expanded.links, 'all link destinations/targets retained');
-    assert.ok(currentContract.expanded.height < originalContract.expanded.height, 'the open mobile menu takes up less space');
     assert.ok(currentContract.toggleHeight >= 44, 'the mobile toggle has a 44px touch target');
     assert.ok(currentContract.expanded.shortestLink >= 44, 'every mobile link has a 44px touch target');
 
-    // Exercise reversals and settled visibility independently of the legacy enum bug.
     await page.goto(`${origin}/verification-navigation-current/`);
     await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-    const summary = page.locator('summary'), details = page.locator('details'), panel = page.locator('.mobile-menu-content');
-    await summary.focus();
+    const summary = page.locator('summary');
+    const details = page.locator('.mobile-menu');
+    const panel = details.locator('dialog');
+    const close = panel.getByRole('button', { name: 'Close menu' });
+    const main = page.locator('#main');
+    const mainBefore = await main.boundingBox();
+
+    await summary.click();
+    await expect(panel).toHaveAttribute('open', '');
+    const slide = await panel.evaluate(element => {
+      const animation = element.getAnimations()[0];
+      animation.pause();
+      animation.currentTime = 0;
+      const start = element.getBoundingClientRect().left;
+      animation.currentTime = 120;
+      const midway = element.getBoundingClientRect().left;
+      return { start, midway, width: innerWidth };
+    });
+    assert.equal(Math.round(slide.start), slide.width, 'the dialog enters from the right edge');
+    assert.ok(slide.midway > 0 && slide.midway < slide.start, 'the dialog moves toward the viewport');
     await page.keyboard.press('Escape');
     await expect(details).not.toHaveAttribute('open');
-    await expect(panel).not.toHaveAttribute('data-animating');
-    await summary.click();
-    await expect.poll(() => panel.getAttribute('data-animating')).toBe('');
-    await panel.evaluate(el => { const a = el.getAnimations()[0]; a.pause(); a.currentTime = 300; });
+    await expect(summary).toBeFocused();
+
     await summary.click();
     await finishAnimations(panel);
+    await expect(panel).toHaveCSS('backdrop-filter', 'blur(12px)');
+    assert.deepEqual(await panel.boundingBox(), { x: 0, y: 0, width: 390, height: 844 });
+    assert.deepEqual(await main.boundingBox(), mainBefore, 'opening the dialog does not move the page');
+    await expect(close).toBeFocused();
+    await page.locator('#main a').evaluate(element => element.focus());
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(panel.getByRole('link', { name: 'Contact' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('link', { name: 'Patient Education' })).toBeFocused();
+    await close.click();
     await expect(details).not.toHaveAttribute('open');
-    await expect(panel).not.toHaveAttribute('data-animating');
-    await summary.evaluate(el => { el.click(); el.click(); el.click(); });
-    await finishAnimations(panel);
-    await expect(details).toHaveAttribute('open', '');
-    await expect(panel).not.toHaveAttribute('data-animating');
-    assert.equal(await panel.evaluate(el => getComputedStyle(el).maxHeight), 'none');
-    // Reverse a closing transition without hiding or clipping the reopened links.
-    await summary.click();
-    await panel.evaluate(el => { const a = el.getAnimations()[0]; a.pause(); a.currentTime = 300; });
-    await summary.click();
-    await finishAnimations(panel);
-    await expect(details).toHaveAttribute('open', '');
-    await expect(panel).not.toHaveAttribute('data-animating');
-    assert.equal(await panel.evaluate(el => el.inert), false);
-    assert.equal(await panel.evaluate(el => getComputedStyle(el).maxHeight), 'none');
+    await expect(summary).toBeFocused();
+
     await summary.click();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await expect(details).not.toHaveAttribute('open');
-    await expect(panel).not.toHaveAttribute('data-animating');
+    await expect(page.locator('.desktop-links a').first()).toBeFocused();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(details).not.toHaveAttribute('open');
-    // A preference change during motion settles the requested state immediately.
-    await summary.click();
-    await expect(panel).toHaveAttribute('data-animating', '');
+    await expect(summary).toBeFocused();
+
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(details).toHaveAttribute('open', '');
-    await expect(panel).not.toHaveAttribute('data-animating');
     await summary.click();
+    await expect(panel).toBeVisible();
+    assert.equal(await panel.evaluate(element => element.getAnimations().length), 0);
+    await close.click();
     await expect(details).not.toHaveAttribute('open');
+
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await summary.evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await summary.click();
-    await expect(panel).not.toHaveAttribute('data-animating');
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await panel.evaluate(element => element.scrollTop > 0));
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeFocused();
     await summary.click();
-    await expect(details).not.toHaveAttribute('open');
+    await expect(close).toBeFocused();
+    assert.equal(await panel.evaluate(element => element.scrollTop), 0, 'reopening brings Close back into view');
+    await close.click();
+    await page.evaluate(() => { document.documentElement.style.removeProperty('font-size'); });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ forcedColors: 'active' });
+    await summary.press('Enter');
+    await page.keyboard.press('Tab');
+    const focusedLink = panel.getByRole('link', { name: 'Patient Education' });
+    await expect(focusedLink).toBeFocused();
+    await expect(focusedLink).toHaveCSS('outline-style', 'solid');
+    await expect(focusedLink).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeFocused();
+    await page.emulateMedia({ forcedColors: 'none' });
+
     // Pointer exits must not leave a remembered link that steals focus on resize.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.locator('.desktop-links a').first().focus();

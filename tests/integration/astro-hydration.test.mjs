@@ -125,7 +125,7 @@ test(
       await openHydrated(page, `${origin}/contact/`);
       await toggle.click();
       await expect(nativeMenu).toHaveAttribute('open', '');
-      await toggle.click();
+      await page.getByRole('button', { name: 'Close menu' }).click();
       await expect(nativeMenu).not.toHaveAttribute('open');
       const notice = page.locator('aside').filter({ hasText: 'PUBLISHED ANNOUNCEMENT' });
       await expect(notice).toBeVisible();
