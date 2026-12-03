@@ -35,7 +35,10 @@ export function BlogPostView({ blog, pathname }: BlogPostViewProps) {
   return <PrimarySecondaryColumnsLayout>
     <main css={css`margin-bottom: 5rem;`}>
       <Breadcrumbs path={[["/", "Home"], ["/blog/", "Blog"], [slug, title]]} css={css({ marginTop: "3em" })} />
-      <Article css={css({ h3: { fontSize: "1rem" } })}>
+      <Article css={css({
+        "&& > h1": { fontSize: "clamp(2rem, 1.5rem + 2vw, 2.5em)" },
+        h3: { fontSize: "1rem" },
+      })}>
         <H1>{heading}</H1>
         <ShareButtons pageTitle={title} path={pathname} />
         <p>Posted on {blog.date || ""}</p>
