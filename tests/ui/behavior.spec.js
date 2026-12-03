@@ -108,7 +108,7 @@ test("responsive menu opens, closes and supports keyboard navigation", async ({ 
   if (await menu.isVisible()) {
     await menu.click();
     await expect(nativeMenu).toHaveAttribute("open", "");
-    await menu.click();
+    await nativeMenu.locator('summary, button[aria-label="Close menu"]:visible').last().click();
     await expect(nativeMenu).not.toHaveAttribute("open");
     await menu.click();
     await expect(nativeMenu).toHaveAttribute("open", "");

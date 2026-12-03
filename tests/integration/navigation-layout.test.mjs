@@ -53,6 +53,7 @@ test('navigation has its final layout before fonts or hydration, at different ro
       for (const javaScriptEnabled of [true, false]) {
         for (const root of [16, 24, 32]) {
           const context = await browser.newContext({ javaScriptEnabled });
+          await context.addInitScript(() => sessionStorage.setItem('bookingBubbleDismissed', 'true'));
           let scripts = gate();
           let fonts = gate();
           await context.route('**/*', async route => {
@@ -78,7 +79,7 @@ test('navigation has its final layout before fonts or hydration, at different ro
             await page.setViewportSize({ width, height: 1000 });
             const path = width === 1440 ? '/' : '/privacy/';
             await page.goto(`${origin}${path}`, { waitUntil: 'commit' });
-            const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
+            const nav = page.locator('nav[aria-label="Main navigation"]');
             await expect(nav).toBeVisible();
             await expect(page.locator('#main')).toBeAttached();
             await expect(nav.locator('.desktop-links li')).toHaveCount(8);
@@ -166,8 +167,10 @@ test('navigation has its final layout before fonts or hydration, at different ro
           assert.equal(await page.evaluate(() => devicePixelRatio), 2);
           const nativeMenu = page.locator('.mobile-menu');
           await page.emulateMedia({ reducedMotion: 'reduce' });
+          // Place the menu above the fixed booking button on the short zoomed viewport.
+          await summary.evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
           await summary.click();
-          await summary.click();
+          await (javaScriptEnabled ? page.getByRole('button', { name: 'Close menu' }) : summary).click();
           await expect(nativeMenu).not.toHaveAttribute('open');
           if (javaScriptEnabled) {
             await summary.click();
