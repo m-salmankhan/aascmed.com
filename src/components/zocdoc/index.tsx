@@ -2,7 +2,7 @@ import React, {HTMLProps, MouseEventHandler, useEffect, useRef, useState} from "
 import {stylesH3} from "../headings";
 import {css} from "@emotion/react";
 import {bounceTransition, colours, gridSpacing} from "../../styles/theme";
-import {breakpointStrings} from "../../styles/breakpoints";
+import {breakpointStrings, mediaBreakpoints} from "../../styles/breakpoints";
 import {FaIcons, IconStyles} from "../font-awesome";
 import {stylesScreenReaderText} from "../../styles/accessibility";
 
@@ -13,6 +13,16 @@ const resetLinkStyles = css`
     text-decoration: none;
     color: inherit;
 `
+
+const stylesBubbleLink = css`
+    @media screen and (width < ${mediaBreakpoints.md}em) {
+        /* Keep the scroll collapse transition running across viewport changes. */
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        visibility: hidden;
+    }
+`;
 
 enum BubbleStates {
     // visible to user & screen readers
@@ -146,7 +156,7 @@ const Bubble = ({children, collapse, ...props}: BubbleProps): React.ReactElement
 
     if (visibilityState === BubbleStates.REMOVED || visibilityState === BubbleStates.COLLAPSED) return <></>;
     return (
-        <a {...props} css={[resetLinkStyles]}>
+        <a {...props} css={[resetLinkStyles, stylesBubbleLink]}>
             <div css={stylesBookNowBubble(visibilityState)} onTransitionEnd={handleTransitionEnd}>
                 <h2 css={stylesH3}>Book online</h2>
                 <button onClick={hideBubble}>

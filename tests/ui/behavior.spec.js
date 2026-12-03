@@ -81,7 +81,7 @@ test("contact server failure displays an error, never a success notice", async (
   await expect(page.getByText("Message successfully sent!", { exact: false })).toHaveCount(0);
 });
 
-test("booking dismiss works by keyboard and the booking CTA hands off to Zocdoc", async ({ page, context, baseURL }) => {
+test("booking bubble is desktop-only and the booking CTA hands off to Zocdoc", async ({ page, context, baseURL }, testInfo) => {
   let scriptRequested = false;
   let bookingURL;
   await context.route("https://offsiteschedule.zocdoc.com/plugin/embed", async route => {
@@ -93,9 +93,13 @@ test("booking dismiss works by keyboard and the booking CTA hands off to Zocdoc"
     await route.fulfill({ contentType: "text/html", body: "<h1>Booking handoff intercepted</h1>" });
   });
   await openPage(page, baseURL);
-  await expect(page.getByRole("button", { name: "Dismiss", exact: true })).toBeVisible();
-  await dismissBooking(page);
   await expect.poll(() => scriptRequested).toBe(true);
+  if (testInfo.project.name === "mobile") {
+    await expect(page.getByText(/See available appointment times/)).toBeHidden();
+    await expect(page.getByRole("button", { name: "Dismiss", exact: true })).toHaveCount(0);
+  } else {
+    await dismissBooking(page);
+  }
   await page.getByRole("link", { name: "Book online", exact: true }).click();
   await expect.poll(() => bookingURL).toMatch(/^https:\/\/www\.zocdoc\.com\/practice\/allergy-asthma-and-sinus-centers-3233\?/);
   expect(new URL(bookingURL).searchParams.get("lock")).toBe("true");
