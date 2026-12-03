@@ -285,13 +285,17 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
         if (!origin) return;
         window.wipeIncomingCover = cover();
         const root = document.documentElement;
+        const outlines = new Set();
         function observeShrink() {
           if (!['in', 'reveal'].includes(root.dataset.pageWipe)) return;
-          const [, transform] = cover();
+          const { transform, borderRadius } = getComputedStyle(root, '::before');
           if (root.dataset.pageWipe === 'reveal' && transform !== 'none') {
             const matrix = new DOMMatrixReadOnly(transform);
             const scale = Math.hypot(matrix.a, matrix.b) / Number(root.style.getPropertyValue('--page-wipe-scale'));
-            if (scale > 0.05 && scale < 0.95) window.wipeShrank = true;
+            if (scale > 0.05 && scale < 0.95) {
+              outlines.add(borderRadius);
+              window.wipeOutlines = outlines.size;
+            }
           }
           requestAnimationFrame(observeShrink);
         }
@@ -336,7 +340,7 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
       if (reducedMotion === 'reduce') {
         assert.equal(await page.evaluate(() => window.wipeOrigin), null);
       } else {
-        await page.waitForFunction(() => window.wipeShrank);
+        await page.waitForFunction(() => window.wipeOutlines > 2);
         if (search) assert.equal(await page.evaluate(() => window.wipeUsedNativeTransition), false);
         const point = await page.evaluate(() => window.wipeOrigin);
         assert.ok(Math.abs(point.x - x) < 2);

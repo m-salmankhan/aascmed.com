@@ -37,12 +37,14 @@
 
     html[data-page-wipe='out']::before,
     html[data-page-wipe='out'] :is(.mobile-menu-content:modal)::before {
-      animation: page-wipe-grow 620ms cubic-bezier(0.37, 0, 0.63, 1) both;
+      animation: page-wipe-grow 620ms cubic-bezier(0.37, 0, 0.63, 1) both,
+        page-wipe-outline 620ms ease-in-out both;
     }
 
     html[data-page-wipe='reveal']::before,
     html[data-page-wipe='reveal'] :is(.mobile-menu-content:modal)::before {
-      animation: page-wipe-reveal 580ms cubic-bezier(0.42, 0, 0.7, 1) both;
+      animation: page-wipe-reveal 580ms cubic-bezier(0.42, 0, 0.7, 1) both,
+        page-wipe-outline 580ms ease-in-out reverse both;
     }
 
     html[data-page-wipe] :is(.mobile-menu-content:modal) {
@@ -57,6 +59,12 @@
     @keyframes page-wipe-reveal {
       from { transform: rotate(110deg) scale(var(--page-wipe-scale)); }
       to { transform: rotate(220deg) scale(0); }
+    }
+
+    @keyframes page-wipe-outline {
+      from, to { border-radius: 49% 51% 53% 47% / 51% 47% 53% 49%; }
+      30% { border-radius: 43% 57% 46% 54% / 52% 44% 56% 48%; }
+      65% { border-radius: 54% 46% 57% 43% / 44% 56% 48% 52%; }
     }
 
     html::view-transition-group(root),
