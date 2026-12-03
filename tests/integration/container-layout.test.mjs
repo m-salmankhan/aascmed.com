@@ -37,7 +37,7 @@ test('content widths grow smoothly to their cap while full-bleed sections remain
         await context.route('**/*', route => ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
           ? route.continue() : route.abort());
         const page = await context.newPage();
-        for (const path of ['/', '/privacy/', '/clinics/']) {
+        for (const path of ['/', '/privacy/', '/clinics/', '/contact/']) {
           assert.equal((await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' })).status(), 200);
           if (javaScriptEnabled) await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
           let previous;
@@ -58,6 +58,18 @@ test('content widths grow smoothly to their cap while full-bleed sections remain
               assert.ok(growth >= -1 && growth <= width - previous.width + 1, `${label}: no breakpoint jumps`);
             }
             previous = { width, contentWidth: dimensions.content.width };
+            if (path === '/contact/' && width < 960) {
+              const contact = await page.getByRole('button', { name: 'Send Message' }).evaluate(button => {
+                const form = button.form;
+                const section = form.closest('section');
+                const notice = form.parentElement.parentElement.querySelector(':scope > div > div');
+                return [section.querySelector('h2'), notice, form].map(element => element.getBoundingClientRect().toJSON());
+              });
+              for (const { left, right } of contact) {
+                assert.ok(Math.abs(left - dimensions.content.left) < 1, `${label}: contact left edge aligns`);
+                assert.ok(Math.abs(right - dimensions.content.right) < 1, `${label}: contact right edge aligns`);
+              }
+            }
             if (path === '/' || path === '/clinics/') {
               const mapSizing = await page.locator('#main img.map').first().evaluate(image => {
                 const entries = [];
