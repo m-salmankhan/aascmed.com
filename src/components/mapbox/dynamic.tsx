@@ -1,10 +1,10 @@
 import { css } from "@emotion/react";
 import mapboxgl from "mapbox-gl";
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type MouseEvent, type FocusEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { MapBoxProps } from ".";
-import { colours } from "../../styles/theme";
+import { colours, thumbnailOverlayGradient } from "../../styles/theme";
 import { stylesH5 } from "../headings";
 import { Logo } from "../logo";
 import { StaticMap } from "./static";
@@ -19,6 +19,38 @@ const stylesMapPopUp = css`
     width: 10em;
     height: 10em;
   }
+`;
+
+const stylesMapActivation = css`
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 1rem;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 1.25rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &[data-confirm], &:focus-visible {
+        background: ${thumbnailOverlayGradient};
+    }
+
+    &:focus-visible {
+        outline: 2px solid ${colours.brandPrimary};
+        outline-offset: -2px;
+    }
+
+    &:focus-visible span {
+        display: block;
+    }
 `;
 
 function addPopup(
@@ -48,10 +80,20 @@ function addPopup(
 export const MapBox = (props: MapBoxProps): React.ReactElement => {
     const { mapboxAccessToken } = usePublicConfig();
     const [jsEnabled, setJsEnabled] = useState(false);
-    useEffect(() => {
-        setJsEnabled(true);
-    }, [jsEnabled]);
+    const [interaction, setInteraction] = useState<"desktop" | "locked" | "confirm" | "active">("desktop");
+    const isMapLocked = interaction === "locked" || interaction === "confirm";
 
+    useEffect(() => {
+        const touchPointer = window.matchMedia("(pointer: coarse)");
+        /** Require activation when touch is the primary input. */
+        const updateInteraction = () => setInteraction(touchPointer.matches ? "locked" : "desktop");
+        updateInteraction();
+        touchPointer.addEventListener("change", updateInteraction);
+        setJsEnabled(true);
+        return () => touchPointer.removeEventListener("change", updateInteraction);
+    }, []);
+
+    const mapWrapper = useRef<HTMLDivElement | null>(null);
     const mapContainer = useRef<HTMLDivElement | null>(null);
     const map = useRef<mapboxgl.Map | null>(null);
     const [lng, setLng] = useState(props.longitude);
@@ -93,10 +135,63 @@ export const MapBox = (props: MapBoxProps): React.ReactElement => {
         };
     }, [map, mapContainer, setLng, setLat, setZoom, jsEnabled, mapboxAccessToken]);
 
+    useEffect(() => {
+        const mapboxMap = map.current;
+        if (!mapboxMap) return;
+        // Keep attribution available while removing the canvas and marker from the tab order.
+        mapboxMap.getCanvasContainer().inert = isMapLocked;
+        if (interaction === "active") mapboxMap.getCanvas().focus({ preventScroll: true });
+    }, [jsEnabled, mapboxAccessToken, isMapLocked, interaction]);
+
+    useEffect(() => {
+        if (interaction !== "confirm" && interaction !== "active") return;
+        /** Re-lock the map when a pointer press moves outside it. */
+        const handleOutsidePress = (event: PointerEvent) => {
+            if (event.target instanceof Node && !mapWrapper.current?.contains(event.target)) {
+                setInteraction("locked");
+            }
+        };
+        document.addEventListener("pointerdown", handleOutsidePress, true);
+        return () => document.removeEventListener("pointerdown", handleOutsidePress, true);
+    }, [interaction]);
+
+    /** Confirm touch activation with a second tap and activate immediately from the keyboard.
+     * @param event - The native button activation.
+     */
+    const handleActivation = (event: MouseEvent<HTMLButtonElement>) => {
+        setInteraction(interaction === "confirm" || event.detail === 0 ? "active" : "confirm");
+    };
+
+    /** Re-lock the map when keyboard focus moves to another element on the page.
+     * @param event - The focus change within the map wrapper.
+     */
+    const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+        if (interaction !== "desktop" && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+            setInteraction("locked");
+        }
+    };
+
     if (jsEnabled) {
+        const activationLabel = interaction === "confirm" ? "Tap again to interact" : "Interact with map";
         return (
-            <div className={props.className} css={css({ height: "30em" })}>
-                <div ref={mapContainer} className={'map-container'} css={{ height: "100%" }} />
+            <div
+                ref={mapWrapper}
+                onBlur={handleBlur}
+                className={`map-container ${props.className ?? ""}`}
+                css={css({ height: "30em", position: "relative", isolation: "isolate" })}
+            >
+                <div ref={mapContainer} css={{ height: "100%" }} />
+                {isMapLocked && (
+                    <button
+                        type="button"
+                        css={stylesMapActivation}
+                        onClick={handleActivation}
+                        aria-label={activationLabel}
+                        data-confirm={interaction === "confirm" || undefined}
+                    >
+                        <span hidden={interaction !== "confirm"}>{activationLabel}</span>
+                    </button>
+                )}
             </div>
         );
     }

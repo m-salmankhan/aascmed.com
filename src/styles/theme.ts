@@ -2,6 +2,7 @@
 ===== GRID ====
 */
 import { keyframes } from "@emotion/react";
+import Color from "color";
 
 /** Maximum width of shared page content; full-bleed backgrounds remain uncapped. */
 export const contentMaxWidth = "80rem";
@@ -51,6 +52,11 @@ export const colours = {
 }
 colours["brandGradient"] = `linear-gradient(to right, ${colours.brandPrimary}, ${colours.brandSecondary})`;
 colours["brandGradientReverse"] = `linear-gradient(to left, ${colours.brandPrimary}, ${colours.brandSecondary})`;
+
+/** The translucent green gradient used over thumbnail images and the clinic map. */
+export const thumbnailOverlayGradient = `linear-gradient(to top right,
+  ${Color(colours.brandPrimary).darken(0.3).fade(0.1).toString()},
+  ${Color(colours.brandSecondary).darken(0.3).fade(0.1).toString()})`;
 
 /*
 ===== Transitions ====
