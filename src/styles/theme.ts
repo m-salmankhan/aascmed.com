@@ -27,7 +27,6 @@ export const mobileTitleSize = "1.75rem";
 */
 export const colours = {
   bodyBackground: "#f7f7f7",
-  overlayBackground: "rgba(9, 25, 19, 0.84)",
   brandPrimary: "#1C5E38",
   brandSecondary: "#4DA249",
   brandGradient: "TBA",

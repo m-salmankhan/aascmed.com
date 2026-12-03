@@ -209,6 +209,7 @@ test("clinic map allows page scrolling on mobile until two taps activate it", as
   const confirm = page.getByRole("button", { name: "Tap again to interact", exact: true });
   if (hasTouch) {
     await expect(activate).toBeVisible();
+    await expect(activate).toHaveCSS("background-image", "none");
     /** Read the displayed pin position to distinguish panning from page scrolling. */
     const markerPosition = () => marker.evaluate(element => element.style.transform);
     const initialPosition = await markerPosition();
@@ -220,6 +221,7 @@ test("clinic map allows page scrolling on mobile until two taps activate it", as
 
     await activate.tap();
     await expect(confirm.getByText("Tap again to interact")).toBeVisible();
+    await expect(confirm).toHaveCSS("background-image", /^linear-gradient/);
     expect(await markerPosition()).toBe(initialPosition);
     await confirm.tap();
     await expect(confirm).toHaveCount(0);

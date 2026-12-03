@@ -1,4 +1,5 @@
 import { css } from "@emotion/react";
+import Color from "color";
 import mapboxgl from "mapbox-gl";
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useState, useEffect, useRef, type MouseEvent, type FocusEvent } from "react";
@@ -35,16 +36,21 @@ const stylesMapActivation = css`
     background: transparent;
     color: #fff;
     font: inherit;
+    font-size: 1.25rem;
     font-weight: ${fontWeightBold};
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 
+    &[data-confirm], &:focus-visible {
+        background: linear-gradient(to top right,
+            ${Color(colours.brandPrimary).darken(0.65).alpha(0.64).toString()},
+            ${Color(colours.brandSecondary).darken(0.6).alpha(0.5).toString()});
+    }
+
     span {
         margin-block-end: 2.75rem;
-        padding: 0.75rem 1rem;
-        background: ${colours.overlayBackground};
-        backdrop-filter: blur(12px);
+        text-shadow: 0 1px 3px ${colours.darkGreen};
     }
 
     &:focus-visible {
@@ -54,8 +60,6 @@ const stylesMapActivation = css`
 
     &:focus-visible span {
         display: block;
-        outline: 2px solid #fff;
-        outline-offset: -4px;
     }
 `;
 
@@ -188,7 +192,13 @@ export const MapBox = (props: MapBoxProps): React.ReactElement => {
             >
                 <div ref={mapContainer} css={{ height: "100%" }} />
                 {isMapLocked && (
-                    <button type="button" css={stylesMapActivation} onClick={handleActivation} aria-label={activationLabel}>
+                    <button
+                        type="button"
+                        css={stylesMapActivation}
+                        onClick={handleActivation}
+                        aria-label={activationLabel}
+                        data-confirm={interaction === "confirm" || undefined}
+                    >
                         <span hidden={interaction !== "confirm"}>{activationLabel}</span>
                     </button>
                 )}
