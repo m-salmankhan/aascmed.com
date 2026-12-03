@@ -165,6 +165,16 @@ test(
       await openHydrated(page, `${origin}/`);
       const dismissBooking = page.getByRole('button', { name: 'Dismiss', exact: true });
       const bookingScript = page.locator('script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]');
+      const bookOnline = page.getByRole('link', { name: 'Book online', exact: true });
+      const bookingBubbleText = page.getByText(/See available appointment times/);
+      await expect(bookingScript).toBeAttached();
+      await expect(bookingBubbleText).toBeHidden();
+      await expect(dismissBooking).toHaveCount(0);
+      await expect(bookOnline).toBeVisible();
+      await page.evaluate(() => scrollTo({ top: 650, behavior: 'instant' }));
+      await expect(bookingBubbleText).toHaveCount(0);
+      await page.setViewportSize({ width: 1280, height: 844 });
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await expect(dismissBooking).toBeVisible();
       await page.evaluate(() => scrollTo({ top: 650, behavior: 'instant' }));
       await expect(dismissBooking).toHaveCount(0);
@@ -177,7 +187,8 @@ test(
       assert.doesNotMatch(await reloaded.text(), /See available appointment times/);
       await expect(bookingScript).toBeAttached();
       await expect(dismissBooking).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Book online', exact: true })).toBeVisible();
+      await expect(bookOnline).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
       const next = page.getByRole('button', { name: /^next$/i });
       await next.scrollIntoViewIfNeeded();
       const before = await page.locator('.carousel__slide--visible').innerText();
@@ -190,7 +201,7 @@ test(
       await openHydrated(page, `${origin}/privacy/`);
       await expect(bookingScript).toBeAttached();
       await expect(dismissBooking).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Book online', exact: true })).toBeVisible();
+      await expect(bookOnline).toBeVisible();
       const storedContext = await browser.newContext();
       await storedContext.route('**/*', (route) =>
         ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
