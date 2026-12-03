@@ -88,7 +88,7 @@ async function interactionContract(page, origin, legacy) {
   result.iconFocusAnimation = await sampleTransform(toggle.locator('svg'));
   result.toggleFocused = await toggle.evaluate(element => {
     const s = getComputedStyle(element), icon = getComputedStyle(element.querySelector('svg'));
-    return { background: s.backgroundColor, color: s.color, padding: s.padding,
+    return { background: s.backgroundColor, color: s.color, paddingInline: s.paddingInline,
       icon: { fill: icon.fill, transform: icon.transform, property: icon.transitionProperty, duration: icon.transitionDuration, easing: icon.transitionTimingFunction } };
   });
   await page.locator('#main a').focus();
@@ -99,10 +99,12 @@ async function interactionContract(page, origin, legacy) {
   result.opening = await sampleTransition(panel);
   await expect(nav.getByRole('link', { name: 'Our Team', exact: true })).toBeVisible();
   const list = legacy ? panel : panel.locator('ul');
+  result.toggleHeight = (await toggle.boundingBox()).height;
   result.expanded = await list.evaluate(element => {
-    const li = element.querySelector('li'), s = getComputedStyle(li);
-    return { height: element.getBoundingClientRect().height, itemHeight: li.getBoundingClientRect().height, padding: s.padding, margin: s.margin,
-      links: [...element.querySelectorAll('a')].map(link => [link.textContent, link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]) };
+    const links = [...element.querySelectorAll('a')];
+    return { height: element.getBoundingClientRect().height,
+      shortestLink: Math.min(...links.map(link => link.getBoundingClientRect().height)),
+      links: links.map(link => [link.textContent, link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]) };
   });
   const active = nav.getByRole('link', { name: 'Blog', exact: true });
   await active.hover();
@@ -170,12 +172,14 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
       assert.equal(after.easing, before.easing, `${direction}: original easing`);
       assert.deepEqual(after.keyframes, before.keyframes, `${direction}: original max-height range`);
       for (let i = 0; i < before.frames.length; i++) {
-        assert.ok(Math.abs(after.frames[i].height - before.frames[i].height) < 1, `${direction}: visible height at frame ${i}: ${JSON.stringify({before:before.frames[i],after:after.frames[i]})}`);
+        const expectedHeight = Math.min(before.frames[i].height, currentContract.expanded.height);
+        assert.ok(Math.abs(after.frames[i].height - expectedHeight) < 1, `${direction}: visible height at frame ${i} should be ${expectedHeight}px, got ${after.frames[i].height}px`);
       }
     }
     assert.deepEqual(currentContract.expanded.links, originalContract.expanded.links, 'all link destinations/targets retained');
-    for (const field of ['height', 'itemHeight']) assert.ok(Math.abs(currentContract.expanded[field] - originalContract.expanded[field]) < 1, `expanded ${field}: ${JSON.stringify({original:originalContract.expanded,current:currentContract.expanded})}`);
-    for (const field of ['padding', 'margin']) assert.equal(currentContract.expanded[field], originalContract.expanded[field]);
+    assert.ok(currentContract.expanded.height < originalContract.expanded.height, 'the open mobile menu takes up less space');
+    assert.ok(currentContract.toggleHeight >= 44, 'the mobile toggle has a 44px touch target');
+    assert.ok(currentContract.expanded.shortestLink >= 44, 'every mobile link has a 44px touch target');
 
     // Exercise reversals and settled visibility independently of the legacy enum bug.
     await page.goto(`${origin}/verification-navigation-current/`);

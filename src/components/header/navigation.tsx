@@ -4,7 +4,7 @@ import { SiteLink } from "../../navigation/link";
 import { stylesScreenReaderText } from "../../styles/accessibility";
 import { HorizontalLogo, StackedLogo } from "../logo";
 import { FaIcons, IconStyles } from "../font-awesome";
-import { bounceTransition, colours, gridSpacing } from "../../styles/theme";
+import { bounceTransition, colours } from "../../styles/theme";
 import { useAnimatedNavigation } from "./use-animated-navigation";
 import { useSiteMetadata } from "../../hooks/useSiteMetadata";
 import { navigationItems, navigationSizing, navigationToggle } from "./navigation-config.mts";
@@ -115,23 +115,21 @@ const stylesNavigation = css`
     transition: max-height 1s ease-in-out;
     &[data-animating] { overflow: hidden; }
   }
-  .mobile-menu ul { display: flow-root; margin: 0; text-align: center; }
+  .mobile-menu ul { display: grid; gap: 0.25rem; margin: 0; text-align: center; }
   .mobile-menu li {
     display: flex;
     justify-content: center;
     width: auto;
-    margin: ${gridSpacing / 3}em 0;
-    padding: ${gridSpacing / 4}em 0;
   }
-  .mobile-menu a { width: auto; min-width: 0; max-width: 100%; vertical-align: middle; }
+  .mobile-menu a { width: auto; min-width: 0; max-width: 100%; padding-block: 0.5rem; vertical-align: middle; }
   summary {
     list-style: none;
     cursor: pointer;
     width: ${navigationToggleWidthRem}rem;
     max-width: 100%;
     white-space: nowrap;
-    margin: 1rem auto;
-    padding: ${navigationToggle.padding}rem;
+    margin: 0.5rem auto;
+    padding: 0.625rem ${navigationToggle.padding}rem;
     font-weight: bold;
     text-transform: uppercase;
     color: #fff;
@@ -149,6 +147,7 @@ const stylesNavigation = css`
   }
 
   @container (width < ${navigationRowWidthRem}rem) {
+    nav { row-gap: 1rem; }
     .brand .stacked { height: 8rem; }
   }
 
