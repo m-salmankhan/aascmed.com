@@ -1,11 +1,18 @@
 // Renders Strapi blocks and dynamic zones with shared headings, controls and prepared images.
 import React from "react";
+import { css } from "@emotion/react";
 import { BlocksRenderer, type BlocksContent } from "@strapi/blocks-react-renderer";
 import { Image } from "../media/image";
 import type { MediaDescriptor } from "../../content/models";
 import { DynamicHeading } from "../headings";
 import { ContactBanner, ButtonList } from "../posts/shortcode-components";
 import { StrapiFAQ } from "./faq";
+
+const stylesRichText = css({
+    "& > ul": {
+        paddingInlineStart: "1.125em",
+    },
+});
 
 /** Image block fields owned by Strapi's renderer package. */
 type CmsInlineImage = Extract<BlocksContent[number], { type: 'image' }>['image'];
@@ -139,7 +146,7 @@ export const StrapiBlocksRenderer = ({ content, className }: StrapiBlocksRendere
     };
 
     return (
-        <div className={className} css={{ "& > ul": { paddingInlineStart: "1.125em" } }}>
+        <div className={className} css={stylesRichText}>
             <BlocksRenderer content={sanitizedContent} blocks={blocks} />
         </div>
     );
