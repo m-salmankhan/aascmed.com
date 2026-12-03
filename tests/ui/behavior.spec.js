@@ -178,7 +178,24 @@ test("review carousel next and back change the active review", async ({ page, ba
   await expect(active).toHaveText(before);
 });
 
-test("clinic map initializes with dimensions, marker and clinic popup", async ({ page, baseURL }) => {
+/** Send a touch swipe through Chromium so the browser handles native scrolling.
+ * @param page - The mobile Playwright page.
+ * @param point - The swipe start in viewport coordinates.
+ */
+async function swipeUp(page, { x, y }) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let offset = 20; offset <= 120; offset += 20) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - offset }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+test("clinic map allows page scrolling on mobile until two taps activate it", async ({ page, baseURL, hasTouch }) => {
   await preparePage(page, new URL("/clinics/crest-hill/", baseURL).href);
   const map = page.locator(".mapboxgl-map");
   await map.scrollIntoViewIfNeeded();
@@ -186,9 +203,44 @@ test("clinic map initializes with dimensions, marker and clinic popup", async ({
   const box = await map.boundingBox();
   expect(box.width).toBeGreaterThan(200);
   expect(box.height).toBeGreaterThan(200);
-  await expect(map.locator(".mapboxgl-marker")).toBeVisible();
-  await map.locator(".mapboxgl-marker").click();
+  const marker = map.locator(".mapboxgl-marker");
+  await expect(marker).toBeVisible();
+  const activate = page.getByRole("button", { name: "Interact with map", exact: true });
+  const confirm = page.getByRole("button", { name: "Tap again to interact", exact: true });
+  if (hasTouch) {
+    await expect(activate).toBeVisible();
+    /** Read the displayed pin position to distinguish panning from page scrolling. */
+    const markerPosition = () => marker.evaluate(element => element.style.transform);
+    const initialPosition = await markerPosition();
+    const initialScroll = await page.evaluate(() => scrollY);
+    await swipeUp(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(initialScroll);
+    expect(await markerPosition()).toBe(initialPosition);
+    await expect(confirm).toHaveCount(0);
+
+    await activate.tap();
+    await expect(confirm.getByText("Tap again to interact")).toBeVisible();
+    expect(await markerPosition()).toBe(initialPosition);
+    await confirm.tap();
+    await expect(confirm).toHaveCount(0);
+
+    const activeBox = await map.boundingBox();
+    const activeScroll = await page.evaluate(() => scrollY);
+    await swipeUp(page, { x: activeBox.x + activeBox.width / 2, y: activeBox.y + activeBox.height / 2 });
+    await expect.poll(markerPosition).not.toBe(initialPosition);
+    expect(await page.evaluate(() => scrollY)).toBe(activeScroll);
+  } else {
+    await expect(activate).toHaveCount(0);
+  }
+  await marker.click();
   await expect(map.locator(".mapboxgl-popup")).toContainText(/Crest Hill/i);
+  if (hasTouch) {
+    await page.getByRole("heading", { name: "Crest Hill Clinic" }).tap();
+    await expect(activate).toBeVisible();
+    await activate.focus();
+    await activate.press("Enter");
+    await expect(map.locator(".mapboxgl-canvas")).toBeFocused();
+  }
 });
 
 test("unknown routes return 404 with a usable home link", async ({ page, baseURL }) => {

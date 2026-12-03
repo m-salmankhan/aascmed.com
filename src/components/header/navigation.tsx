@@ -130,7 +130,7 @@ const stylesNavigation = css`
       overscroll-behavior: contain;
       padding: max(1.25rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
         max(1.25rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
-      background: rgba(9, 25, 19, 0.84);
+      background: ${colours.overlayBackground};
       color: #fff;
       backdrop-filter: blur(12px);
       &::backdrop { background: transparent; }
