@@ -3,6 +3,7 @@
 import navigationFont from '../server/media/assets/Poppins-ExtraBold.ttf?url';
 import { Global } from '@emotion/react';
 import { stylesGlobal } from '../styles/global';
+import PageWipe from './PageWipe.astro';
 import type { SiteSettings, TrackingSettings } from '../content/models';
 import {
   canonicalPathUrl,
@@ -92,6 +93,7 @@ const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefi
     <meta name="twitter:description" content={description} />
     {siteSettings.twitterHandle && <meta name="twitter:site" content={siteSettings.twitterHandle} />}
     <meta name="theme-color" content="#1C5E38" />
+    <PageWipe />
     {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
     {(analytics?.googleAnalyticsId || analytics?.googleTagManagerId) && <script is:inline>
       window.dataLayer = window.dataLayer || [];

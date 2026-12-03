@@ -1,0 +1,111 @@
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    @view-transition {
+      navigation: auto;
+    }
+
+    html[data-page-wipe]::before,
+    html[data-page-wipe='out'] .mobile-menu-content:modal::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      pointer-events: auto;
+      background: var(--page-wipe-green);
+      clip-path: var(--page-wipe-shape, none);
+      will-change: clip-path;
+    }
+
+    html::view-transition-group(root),
+    html::view-transition-old(root),
+    html::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+
+    html::view-transition-old(root) {
+      display: none;
+    }
+  }
+</style>
+
+<script is:inline>
+  {
+    const root = document.documentElement;
+    const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+    let frames;
+    let transition;
+
+    function clearCover() {
+      if (root.dataset.pageWipe !== 'in') return;
+      delete root.dataset.pageWipe;
+      root.style.removeProperty('--page-wipe-shape');
+    }
+
+    function shrink(start) {
+      if (!frames || root.dataset.pageWipe !== 'in') return;
+      transition?.skipTransition();
+      const clipPath = frames;
+      const lastFrame = clipPath.length - 1;
+      let previous = start;
+      let elapsed = 0;
+      function paint(now) {
+        if (root.dataset.pageWipe !== 'in') return;
+        if (!motion.matches) return clearCover();
+        // A blocked frame must not advance the reveal straight to its end.
+        elapsed += Math.min(now - previous, 48);
+        previous = now;
+        const frame = Math.round(elapsed * lastFrame / 580);
+        if (frame >= lastFrame) return clearCover();
+        root.style.setProperty('--page-wipe-shape', clipPath[frame]);
+        requestAnimationFrame(paint);
+      }
+      paint(start);
+    }
+
+    function prepare() {
+      if (frames) return true;
+      let handoff;
+      try {
+        const stored = sessionStorage.getItem('aascmed:page-wipe');
+        if (stored) {
+          sessionStorage.removeItem('aascmed:page-wipe');
+          handoff = JSON.parse(stored);
+        }
+      } catch {}
+      if (!motion.matches || handoff?.to !== location.href || !(handoff.expires > Date.now())) return false;
+      if (Array.isArray(handoff.frames) && handoff.frames.length >= 2 &&
+          handoff.frames.every(path => typeof path === 'string' && CSS.supports('clip-path', path))) {
+        frames = handoff.frames;
+      } else if (Number.isFinite(handoff.x) && Number.isFinite(handoff.y)) {
+        // An already-open page may still hand off the click point alone.
+        const { x, y } = handoff;
+        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        frames = Array.from({ length: 31 }, (_, i) => `circle(${radius * (1 - i / 30)}px at ${x}px ${y}px)`);
+      } else {
+        return false;
+      }
+
+      // Match the outgoing cover on first paint without waiting for the GSAP bundle.
+      root.dataset.pageWipe = 'in';
+      requestAnimationFrame(shrink);
+      return true;
+    }
+
+    if (!document.prerendering) prepare();
+    window.addEventListener('pagereveal', (event) => {
+      if (prepare()) transition = event.viewTransition;
+      else event.viewTransition?.skipTransition();
+    });
+    window.addEventListener('pagehide', () => {
+      frames = undefined;
+      clearCover();
+    });
+  }
+</script>
+
+<script>
+  if ('onpagereveal' in window) {
+    void import('../navigation/page-wipe');
+  }
+</script>

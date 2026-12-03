@@ -252,6 +252,87 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
       await page.setViewportSize({ width, height: 1000 });
       await navigationHelpers.checkResponsiveNavigation(page, `${origin}/verification-navigation-current/`);
     }
+
+    let delayIncomingBundle = false;
+    await page.route('**/_astro/page-wipe.*.js', async route => {
+      if (delayIncomingBundle) await new Promise(resolve => setTimeout(resolve, 2400));
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const origin = JSON.parse(sessionStorage.getItem('aascmed:page-wipe') || 'null');
+      const cover = () => {
+        const style = getComputedStyle(document.documentElement, '::before');
+        return [style.backgroundColor, style.clipPath];
+      };
+      window.addEventListener('pageswap', ({ viewTransition }) => {
+        if (document.documentElement.dataset.pageWipe === 'out') {
+          sessionStorage.setItem('test:page-wipe-cover', JSON.stringify(cover()));
+        }
+        if (location.search === '?skip-native-wipe') viewTransition?.skipTransition();
+      });
+      window.addEventListener('pagereveal', ({ viewTransition }) => {
+        window.wipeUsedNativeTransition = Boolean(viewTransition);
+        window.wipeOrigin = origin ? { x: origin.x, y: origin.y } : null;
+        window.wipeOutgoingCover = JSON.parse(sessionStorage.getItem('test:page-wipe-cover') || 'null');
+        sessionStorage.removeItem('test:page-wipe-cover');
+        if (!origin) return;
+        window.wipeIncomingCover = cover();
+        const root = document.documentElement;
+        function observeShrink() {
+          if (root.dataset.pageWipe !== 'in') return;
+          if (cover()[1].startsWith('path(')) window.wipeShrank = true;
+          requestAnimationFrame(observeShrink);
+        }
+        requestAnimationFrame(observeShrink);
+      });
+    });
+    for (const [reducedMotion, search, width] of [
+      ['no-preference', '', 1440],
+      ['no-preference', '?skip-native-wipe', 1440],
+      ['reduce', '', 1440],
+      ['no-preference', '', 390],
+    ]) {
+      await page.emulateMedia({ reducedMotion });
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(`${origin}/verification-navigation-current/${search}`);
+      await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+      await page.waitForFunction(() => performance.getEntriesByType('resource')
+        .some(entry => /\/_astro\/page-wipe\.[^/]+\.js$/.test(entry.name)));
+      const menu = width === 390 ? page.locator('.mobile-menu-content') : page.locator('.desktop-links');
+      if (width === 390) {
+        await page.locator('.mobile-menu > summary').click();
+        await finishAnimations(menu);
+      }
+      const team = menu.locator('a[href="/providers/"]');
+      const box = await team.boundingBox();
+      const x = box.x + 4;
+      const y = box.y + 4;
+      delayIncomingBundle = search === '?skip-native-wipe';
+      await page.mouse.click(x, y);
+      if (width === 390) {
+        await expect.poll(() => menu.evaluate(element => getComputedStyle(element, '::before').backgroundColor))
+          .toBe('rgb(28, 94, 56)');
+      }
+      await page.waitForURL('**/providers/', { waitUntil: 'commit' });
+      await page.waitForFunction(() => 'wipeOrigin' in window);
+      if (reducedMotion === 'reduce') {
+        assert.equal(await page.evaluate(() => window.wipeOrigin), null);
+      } else {
+        await page.waitForFunction(() => window.wipeShrank);
+        if (search) assert.equal(await page.evaluate(() => window.wipeUsedNativeTransition), false);
+        const point = await page.evaluate(() => window.wipeOrigin);
+        assert.ok(Math.abs(point.x - x) < 2);
+        assert.ok(Math.abs(point.y - y) < 2);
+        const covers = await page.evaluate(() => [window.wipeOutgoingCover, window.wipeIncomingCover]);
+        assert.deepEqual(covers, [['rgb(28, 94, 56)', 'none'], ['rgb(28, 94, 56)', 'none']]);
+        await expect(page.locator('html')).not.toHaveAttribute('data-page-wipe');
+        if (delayIncomingBundle) {
+          assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+            .some(entry => /\/_astro\/page-wipe\.[^/]+\.js$/.test(entry.name))), false);
+        }
+      }
+      delayIncomingBundle = false;
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally {

@@ -38,6 +38,7 @@
     "@strapi/client": "1.6.2",
     "astro": "6.4.8",
     "color": "^5",
+    "gsap": "^3.15.1",
     "mapbox-gl": "^3.36.0",
     "moment": "2.31.0",
     "pure-react-carousel": "^3.5.2",
