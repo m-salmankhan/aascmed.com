@@ -1,11 +1,10 @@
 import { css } from "@emotion/react";
-import Color from "color";
 import mapboxgl from "mapbox-gl";
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useState, useEffect, useRef, type MouseEvent, type FocusEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { MapBoxProps } from ".";
-import { colours, fontWeightBold } from "../../styles/theme";
+import { colours, thumbnailOverlayGradient } from "../../styles/theme";
 import { stylesH5 } from "../headings";
 import { Logo } from "../logo";
 import { StaticMap } from "./static";
@@ -27,8 +26,7 @@ const stylesMapActivation = css`
     inset: 0;
     z-index: 1;
     display: grid;
-    grid-template-rows: 1fr 1fr;
-    place-items: end center;
+    place-items: center;
     box-sizing: border-box;
     width: 100%;
     padding: 1rem;
@@ -37,20 +35,12 @@ const stylesMapActivation = css`
     color: #fff;
     font: inherit;
     font-size: 1.25rem;
-    font-weight: ${fontWeightBold};
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 
     &[data-confirm], &:focus-visible {
-        background: linear-gradient(to top right,
-            ${Color(colours.brandPrimary).darken(0.65).alpha(0.64).toString()},
-            ${Color(colours.brandSecondary).darken(0.6).alpha(0.5).toString()});
-    }
-
-    span {
-        margin-block-end: 2.75rem;
-        text-shadow: 0 1px 3px ${colours.darkGreen};
+        background: ${thumbnailOverlayGradient};
     }
 
     &:focus-visible {
