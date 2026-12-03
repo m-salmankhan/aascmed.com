@@ -10,6 +10,7 @@ import { ContactForm } from "../components/contact";
 import { Article } from "../components/posts/article";
 import { useSiteMetadata } from "../hooks/useSiteMetadata";
 import { StrapiBlocksRenderer } from "../components/strapi/blocks-renderer";
+import { IlitSocietyBadge } from "../components/ilit-society-badge";
 import { clinicPath } from "../content/urls";
 import type { ClinicRecord } from "../content/models";
 
@@ -105,7 +106,11 @@ export function ClinicView({ clinic }: ClinicViewProps) {
           </PrimaryAnchor>}
           <H2 css={stylesH1}>Contact</H2>
           <ContactForm clinic={clinicName} />
-          <Article><h2>About the Clinic</h2><StrapiBlocksRenderer content={clinic?.body as any[] | undefined} /></Article>
+          <Article>
+            <h2>About the Clinic</h2>
+            {clinic?.ilitSocietyUrl && <IlitSocietyBadge href={clinic.ilitSocietyUrl} variant="dark" />}
+            <StrapiBlocksRenderer content={clinic?.body as any[] | undefined} />
+          </Article>
         </Column>
         <Column>
           <H2 css={[stylesH1, css`margin-top: 0`]}>Contact Information</H2>

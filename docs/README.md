@@ -2,7 +2,7 @@
 
 ## Local setup
 
-Use the latest Node 22.x release selected by [`.node-version`](../.node-version), at least the minimum in [`package.json`](../package.json), and Yarn 1.22.22. The application has one package and lockfile at the repository root.
+Use the latest Node 24.x release selected by [`.node-version`](../.node-version) and Yarn 1.22.22. The application has one package and lockfile at the repository root.
 
 Configure the CMS and public service settings using the [environment variable inventory](environment-variables.md). Keep local credentials in private root `.env` files. The shared Astro config loads them through Vite; existing process variables take precedence. `--mode` selects mode-specific files, for example `yarn build --mode development`.
 
@@ -25,7 +25,7 @@ yarn preview
 
 ## Netlify deployment
 
-[`netlify.toml`](../netlify.toml) sets the build command to `yarn build` and the publish directory to `dist`. The base directory is the repository root. Netlify and CI select current Node 22.x releases from `.node-version`; CI explicitly checks for the latest matching release.
+[`netlify.toml`](../netlify.toml) sets the build command to `yarn build` and the publish directory to `dist`. The base directory is the repository root. Netlify and CI select Node 24.x from `.node-version`. CI checks for the latest matching release.
 
 Set `STRAPI_API_URL`, `STRAPI_TOKEN`, `PUBLIC_RUNTIME_API_BASE_URL` and `PUBLIC_MAPBOX_API_KEY` in the relevant Netlify build context. Keep `ASTRO_CONTENT_MODE` unset or `published` for public deployments. GitHub Actions variables do not automatically reach Netlify; consult the [environment inventory](environment-variables.md) for the full contract.
 

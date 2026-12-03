@@ -1,7 +1,8 @@
 const { expect } = require("@playwright/test");
 const { sitemapLocations } = require("./contracts");
 
-const imageSelector = 'header img:not([aria-hidden="true"]):not([role="presentation"]), #main img:not([aria-hidden="true"]):not([role="presentation"])';
+const imageSelector = ':is(header, #main, footer) img:not([aria-hidden="true"]):not([role="presentation"])';
+const bookingScript = 'script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]';
 
 async function installSafety(context) {
   const violations = [];
@@ -37,9 +38,19 @@ async function openPage(page, url) {
 async function preparePage(page, url) {
   await openPage(page, url);
   const dismiss = page.getByRole("button", { name: "Dismiss", exact: true });
+  if (await page.locator('a.zd-plugin[data-type="book-button"]').count()) {
+    await expect(page.locator(bookingScript)).toBeAttached();
+  }
   if (await dismiss.count()) {
     await dismissBooking(page);
     await expect(page).toHaveURL(url);
+  }
+  // Hidden map previews cannot be scrolled into view until their container loads the map.
+  for (const map of await page.locator(".lazy-container:visible").all()) {
+    await map.scrollIntoViewIfNeeded();
+    await expect.poll(() => map.locator("img.lazy-preview").evaluateAll(images =>
+      images.every(image => getComputedStyle(image).opacity === "0")
+    ), { message: `Static map preview did not fade on ${url}` }).toBe(true);
   }
   for (const image of await page.locator(imageSelector).all()) {
     if (!await image.isVisible()) continue;
@@ -48,9 +59,6 @@ async function preparePage(page, url) {
       { message: `Image failed to load on ${url}: ${await image.getAttribute("alt")}` }).toBe(true);
     await image.evaluate(element => element.decode());
   }
-  await expect.poll(() => page.locator("img.lazy-preview").evaluateAll(images =>
-    images.every(image => getComputedStyle(image).opacity === "0")
-  )).toBe(true);
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -58,7 +66,7 @@ async function preparePage(page, url) {
 
 async function dismissBooking(page) {
   // The shared booking component injects this script only after its handlers are attached.
-  await expect(page.locator('script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]')).toBeAttached();
+  await expect(page.locator(bookingScript)).toBeAttached();
   const dismiss = page.getByRole("button", { name: "Dismiss", exact: true });
   await dismiss.focus();
   await dismiss.press("Enter");

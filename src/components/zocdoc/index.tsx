@@ -98,7 +98,9 @@ interface BubbleProps extends HTMLProps<HTMLAnchorElement> {
     collapse: boolean
 }
 
-const Bubble: React.FC<BubbleProps> = ({children, collapse, ...props}) => {
+const dismissKey = "bookingBubbleDismissed";
+
+const Bubble = ({children, collapse, ...props}: BubbleProps): React.ReactElement => {
     const [visibilityState, setVisibilityState] = useState(BubbleStates.VISIBLE);
 
     useEffect(() => {
@@ -120,9 +122,12 @@ const Bubble: React.FC<BubbleProps> = ({children, collapse, ...props}) => {
     // after this, bubble is still visible to screen readers
     const hideBubble: MouseEventHandler = (e) => {
         e.preventDefault();
-        e.stopPropagation()
-        if (visibilityState === BubbleStates.VISIBLE) {
-            setVisibilityState(BubbleStates.INVISIBLE);
+        e.stopPropagation();
+        setVisibilityState(BubbleStates.INVISIBLE);
+        try {
+            window.sessionStorage.setItem(dismissKey, "true");
+        } catch {
+            // Dismissal still works on the current page.
         }
         return false;
     }
@@ -212,7 +217,7 @@ interface BookButtonProps extends HTMLProps<HTMLAnchorElement> {
     collapse: boolean
 }
 
-const BookButton: React.FC<BookButtonProps> = ({collapse, ...props}) => {
+const BookButton = ({collapse, ...props}: BookButtonProps): React.ReactElement => {
     return (
         <a {...props} css={resetLinkStyles}>
             <div css={stylesBookButton(collapse)}>
@@ -245,7 +250,26 @@ const stylesZocDoc = css`
 `;
 export const ZocDoc = () => {
     const [collapse, setCollapse] = useState(false);
+    const [showBubble, setShowBubble] = useState<boolean>();
+    const checkedDismissal = showBubble !== undefined;
     const zocDocRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const restoreDismissal = () => {
+            try {
+                setShowBubble(window.sessionStorage.getItem(dismissKey) !== "true");
+            } catch {
+                setShowBubble(true);
+            }
+        };
+        const onPageShow = (event: PageTransitionEvent) => {
+            if (event.persisted) restoreDismissal();
+        };
+
+        restoreDismissal();
+        window.addEventListener("pageshow", onPageShow);
+        return () => window.removeEventListener("pageshow", onPageShow);
+    }, []);
 
     useEffect(() => {
         const callBack = () => {
@@ -258,8 +282,9 @@ export const ZocDoc = () => {
         }
     }, [setCollapse]);
 
-    // Initialise ZocDoc
+    // The script also marks when the booking controls have finished initializing.
     useEffect(() => {
+        if (!checkedDismissal) return;
         (function
         (d) {
             let script = d.createElement('script');
@@ -269,7 +294,7 @@ export const ZocDoc = () => {
             let s = d.getElementsByTagName('script')[0];
             s.parentNode?.insertBefore(script, s);
         })(document);
-    }, []);
+    }, [checkedDismissal]);
 
     // forward the click to the ZocDoc bubble
     const triggerZocDoc: MouseEventHandler = (event) => {
@@ -283,7 +308,7 @@ export const ZocDoc = () => {
 
     return (
         <aside css={stylesZocDoc}>
-            <Bubble href={ZocDocURL} collapse={collapse} onClick={triggerZocDoc}/>
+            {showBubble && <Bubble href={ZocDocURL} collapse={collapse} onClick={triggerZocDoc}/>}
             <BookButton href={ZocDocURL} collapse={collapse}
                         onClick={triggerZocDoc}/>
 
