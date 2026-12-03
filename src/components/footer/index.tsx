@@ -26,6 +26,7 @@ const stylesFooter = css`
     nav ul {
         list-style-position: inside;
         list-style-type: circle;
+        padding: 0;
 
         li {
             margin: ${gridSpacing / 4}rem 0;
