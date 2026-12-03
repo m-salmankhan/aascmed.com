@@ -139,7 +139,7 @@ export const StrapiBlocksRenderer = ({ content, className }: StrapiBlocksRendere
     };
 
     return (
-        <div className={className}>
+        <div className={className} css={{ "& > ul": { paddingInlineStart: "1.125em" } }}>
             <BlocksRenderer content={sanitizedContent} blocks={blocks} />
         </div>
     );
