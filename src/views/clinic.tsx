@@ -1,7 +1,7 @@
 import React from "react";
 import { css } from "@emotion/react";
 import { Breadcrumbs } from "../components/breadcrumbs";
-import { H1, H2, H3, stylesH1, stylesH5 } from "../components/headings";
+import { H1, H2, H3, stylesBigH1, stylesH1, stylesH5 } from "../components/headings";
 import { Column, Columns, HalfColumnsLayout } from "../components/layouts/half-columns";
 import { MapBox } from "../components/mapbox/dynamic";
 import { PrimaryAnchor } from "../components/buttons";
@@ -94,7 +94,7 @@ export function ClinicView({ clinic }: ClinicViewProps) {
   return <HalfColumnsLayout>
     <main>
       <Breadcrumbs path={[["/", "Home"], ["/clinics/", "Clinics"], [slug, clinicName]]} css={css({ marginTop: "3em" })} />
-      <H1 css={css`font-size: 2.5em;`}>{clinicName} Clinic</H1>
+      <H1 css={stylesBigH1}>{clinicName} Clinic</H1>
       <Columns>
         <Column>
           <MapBox css={css`height: 25em`} longitude={longitude} latitude={latitude} zoom={15} label={pinLabelName} />

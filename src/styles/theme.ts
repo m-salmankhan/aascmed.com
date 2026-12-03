@@ -20,6 +20,7 @@ export const fontWeightBase = 300;
 export const fontWeightBold = 800;
 export const fontWeightHeadings = 800;
 export const fontBaseSize = "1rem";
+export const mobileTitleSize = "1.75rem";
 
 /*
 ===== Colours ====

@@ -1,7 +1,7 @@
 import React, { HTMLProps, useEffect, useRef, useState } from "react";
 import { css } from "@emotion/react";
 import { PaddedContainer } from "../containers";
-import { colours, fontBaseSize, gridSpacing } from "../../styles/theme";
+import { colours, fontBaseSize, gridSpacing, mobileTitleSize } from "../../styles/theme";
 import { breakpointStrings } from "../../styles/breakpoints";
 import { CSSInterpolation } from "@emotion/serialize";
 
@@ -44,12 +44,11 @@ const stylesHeroContent: CSSInterpolation = {
 
     "h1, h2": {
         marginTop: "1em",
-        fontSize: "2.25rem",
+        fontSize: mobileTitleSize,
         lineHeight: 1.25,
 
-        "@media screen and (min-width: 60em)": {
-            fontSize: "3rem",
-        }
+        [breakpointStrings.sm]: { fontSize: "2.25rem" },
+        [breakpointStrings.md]: { fontSize: "3rem" },
     }
 };
 

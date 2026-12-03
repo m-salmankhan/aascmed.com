@@ -1,12 +1,12 @@
 import React, {HTMLProps, ReactNode} from "react";
 import {CSSInterpolation} from "@emotion/serialize";
 import {colours, gridSpacing} from "../../styles/theme";
-import {stylesH1, stylesH2, stylesH3, stylesH4, stylesH5, stylesH6} from "../headings";
+import {stylesBigH1, stylesH1, stylesH2, stylesH3, stylesH4, stylesH5} from "../headings";
 import {breakpointStrings} from "../../styles/breakpoints";
 
 const stylesArticle: CSSInterpolation = {
-    h1: [stylesH1, {
-        fontSize: "2.5em",
+    h1: [stylesBigH1, {
+        [breakpointStrings.sm]: { fontSize: "2.5em" },
     }],
     h2: stylesH1,
     h3: stylesH2,

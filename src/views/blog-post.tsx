@@ -10,13 +10,16 @@ import { ShareButtons } from "../components/social-media/share";
 import { StrapiBlocksRenderer } from "../components/strapi/blocks-renderer";
 import { Image } from "../components/media/image";
 import type { BlogRecord } from "../content/models";
+import { breakpointStrings } from "../styles/breakpoints";
 import { extractTableOfContents } from "../utils/strapi-toc";
 
 const stylesMain = css({ marginBottom: "5rem" });
 const stylesBreadcrumbs = css({ marginTop: "3em" });
 
 const stylesBlogArticle = css({
-  "& > h1": { fontSize: "clamp(2rem, 1.5rem + 2vw, 2.5em)" },
+  [breakpointStrings.sm]: {
+    "& > h1": { fontSize: "clamp(2rem, 1.5rem + 2vw, 2.5em)" },
+  },
   h3: { fontSize: "1rem" },
 });
 
