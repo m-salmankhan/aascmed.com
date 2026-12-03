@@ -1,7 +1,7 @@
 import { ClassNames, css } from "@emotion/react";
-import { colours, fontWeightHeadings } from "../../styles/theme";
+import { colours, fontWeightHeadings, mobileTitleSize } from "../../styles/theme";
 import React, { ReactNode } from "react";
-import { mediaBreakpoints } from "../../styles/breakpoints";
+import { breakpointStrings, mediaBreakpoints } from "../../styles/breakpoints";
 import { cols, gridContainer } from "../../styles/grid";
 
 const stylesHeadings = css({
@@ -12,11 +12,13 @@ const stylesHeadings = css({
 });
 
 export const stylesBigH1 = css(stylesHeadings, {
-    fontSize: "2.5rem",
+    fontSize: mobileTitleSize,
+    [breakpointStrings.sm]: { fontSize: "2.5rem" },
 });
 
 export const stylesH1 = css(stylesHeadings, {
-    fontSize: "2rem",
+    fontSize: "1.625rem",
+    [breakpointStrings.sm]: { fontSize: "2rem" },
 });
 
 export const stylesH2 = css(stylesHeadings, {

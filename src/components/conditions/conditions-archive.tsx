@@ -43,12 +43,6 @@ const stylesThumbnail = css`
   height: 15rem;
 `;
 
-const stylesArchiveTitle = css(stylesBigH1, {
-    [`@media screen and (width < ${mediaBreakpoints.sm}em)`]: {
-        fontSize: "1.875rem",
-    },
-});
-
 const stylesLi = css(
     cols(12),
     cols(6, mediaBreakpoints.md),
@@ -111,7 +105,7 @@ export const ConditionsArchive = ({ className, textContent, media, heading, fron
                 heading={
                     frontPage ?
                         <h2 css={stylesBigH1}>{heading}</h2> :
-                        <h1 css={stylesArchiveTitle}>{heading}</h1>
+                        <h1 css={stylesBigH1}>{heading}</h1>
                 }
                 bodyContent={textContent}
                 media={media}
