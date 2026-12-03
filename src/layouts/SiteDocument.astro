@@ -3,6 +3,7 @@
 import navigationFont from '../server/media/assets/Poppins-ExtraBold.ttf?url';
 import { Global } from '@emotion/react';
 import { stylesGlobal } from '../styles/global';
+import PageWipe from './PageWipe.astro';
 import type { SiteSettings, TrackingSettings } from '../content/models';
 import {
   canonicalPathUrl,
@@ -64,6 +65,7 @@ const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefi
     <Global styles={stylesGlobal} />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
+    <PageWipe />
     <meta name="google-site-verification" content="AJxvzTXiJ6uf53Wmy2F6q-aoLvLGVCjDsHWfTU4Mhkg" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />

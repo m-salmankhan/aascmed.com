@@ -2,6 +2,7 @@ import { colours, fontFamily, fontWeightBase, fontWeightBold, gridSpacing } from
 import { CSSInterpolation } from "@emotion/serialize";
 
 export const stylesGlobal: CSSInterpolation = {
+    ":root": { "--page-wipe-green": colours.brandPrimary },
     "html, body": {
         padding: 0,
         margin: 0,

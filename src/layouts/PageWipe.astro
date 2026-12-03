@@ -1,0 +1,162 @@
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    @view-transition {
+      navigation: auto;
+    }
+
+    html[data-page-wipe]::before,
+    html[data-page-wipe] :is(.mobile-menu-content:modal)::before {
+      content: '';
+      position: fixed;
+      z-index: 2147483647;
+      pointer-events: auto;
+      background: var(--page-wipe-green);
+    }
+
+    html:is([data-page-wipe='out'], [data-page-wipe='reveal'])::before,
+    html:is([data-page-wipe='out'], [data-page-wipe='reveal']) :is(.mobile-menu-content:modal)::before {
+      left: var(--page-wipe-x);
+      top: var(--page-wipe-y);
+      width: 160px;
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      border-radius: 49% 51% 53% 47% / 51% 47% 53% 49%;
+      will-change: transform;
+    }
+
+    html:is([data-page-wipe='hold'], [data-page-wipe='in'])::before,
+    html[data-page-wipe='hold'] :is(.mobile-menu-content:modal)::before {
+      inset: 0;
+    }
+
+    html:is([data-page-wipe='hold'], [data-page-wipe='in']),
+    html:is([data-page-wipe='hold'], [data-page-wipe='in']) body,
+    html:is([data-page-wipe='hold'], [data-page-wipe='in'])::view-transition {
+      background-color: var(--page-wipe-green);
+    }
+
+    html[data-page-wipe='out']::before,
+    html[data-page-wipe='out'] :is(.mobile-menu-content:modal)::before {
+      animation: page-wipe-grow 620ms cubic-bezier(0.37, 0, 0.63, 1) both,
+        page-wipe-outline 620ms ease-in-out both;
+    }
+
+    html[data-page-wipe='reveal']::before,
+    html[data-page-wipe='reveal'] :is(.mobile-menu-content:modal)::before {
+      animation: page-wipe-reveal 580ms cubic-bezier(0.42, 0, 0.7, 1) both,
+        page-wipe-outline 580ms ease-in-out reverse both;
+    }
+
+    html[data-page-wipe] :is(.mobile-menu-content:modal) {
+      backdrop-filter: none;
+    }
+
+    @keyframes page-wipe-grow {
+      from { transform: rotate(0deg) scale(0); }
+      to { transform: rotate(110deg) scale(var(--page-wipe-scale)); }
+    }
+
+    @keyframes page-wipe-reveal {
+      from { transform: rotate(110deg) scale(var(--page-wipe-scale)); }
+      to { transform: rotate(220deg) scale(0); }
+    }
+
+    @keyframes page-wipe-outline {
+      from, to { border-radius: 49% 51% 53% 47% / 51% 47% 53% 49%; }
+      30% { border-radius: 43% 57% 46% 54% / 52% 44% 56% 48%; }
+      65% { border-radius: 54% 46% 57% 43% / 44% 56% 48% 52%; }
+    }
+
+    html::view-transition-group(root),
+    html::view-transition-old(root),
+    html::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+
+  }
+</style>
+
+<script is:inline>
+  {
+    const root = document.documentElement;
+    const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+    let revealScheduled = false;
+
+    function clearCover() {
+      if (root.dataset.pageWipe === 'in' || root.dataset.pageWipe === 'reveal') {
+        delete root.dataset.pageWipe;
+      }
+    }
+
+    function reveal() {
+      if (revealScheduled || root.dataset.pageWipe !== 'in') return;
+      revealScheduled = true;
+      // Start the CSS clock when the destination can actually paint.
+      const paintTimeout = setTimeout(clearCover, 1600);
+      requestAnimationFrame(() => {
+        clearTimeout(paintTimeout);
+        if (root.dataset.pageWipe !== 'in') return;
+        root.dataset.pageWipe = 'reveal';
+        setTimeout(clearCover, 760);
+      });
+    }
+
+    function prepare() {
+      if (root.dataset.pageWipe === 'in' || root.dataset.pageWipe === 'reveal') return true;
+      let handoff;
+      try {
+        const stored = sessionStorage.getItem('aascmed:page-wipe');
+        if (stored) {
+          sessionStorage.removeItem('aascmed:page-wipe');
+          handoff = JSON.parse(stored);
+        }
+      } catch {}
+      if (!motion.matches || handoff?.to !== location.href || !(handoff.expires > Date.now()) ||
+          ![handoff.x, handoff.y].every(Number.isFinite)) return false;
+
+      root.style.setProperty('--page-wipe-x', handoff.x + 'px');
+      root.style.setProperty('--page-wipe-y', handoff.y + 'px');
+      const radius = Math.hypot(Math.max(handoff.x, innerWidth - handoff.x), Math.max(handoff.y, innerHeight - handoff.y));
+      root.style.setProperty('--page-wipe-scale', String(2.16 * radius / 160));
+      root.dataset.pageWipe = 'in';
+      // The cover still reveals if this browser never delivers a pagereveal event.
+      const fallback = () => setTimeout(reveal, 'onpagereveal' in window ? 120 : 0);
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fallback, { once: true });
+      } else {
+        fallback();
+      }
+      return true;
+    }
+
+    if (!document.prerendering) prepare();
+    root.addEventListener('animationend', event => {
+      if (event.animationName === 'page-wipe-reveal' && event.target === root) clearCover();
+    });
+    window.addEventListener('pagereveal', ({ viewTransition }) => {
+      if (!prepare()) {
+        viewTransition?.skipTransition();
+        return;
+      }
+      if (!viewTransition) return reveal();
+      const fallback = setTimeout(() => {
+        viewTransition.skipTransition();
+        reveal();
+      }, 90);
+      const finish = () => {
+        clearTimeout(fallback);
+        reveal();
+      };
+      viewTransition.finished.then(finish, finish);
+    });
+    window.addEventListener('pagehide', () => {
+      revealScheduled = false;
+      clearCover();
+    });
+  }
+</script>
+
+<script>
+  void import('../navigation/page-wipe');
+</script>
