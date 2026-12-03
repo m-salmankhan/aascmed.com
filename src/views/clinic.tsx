@@ -13,6 +13,7 @@ import { StrapiBlocksRenderer } from "../components/strapi/blocks-renderer";
 import { IlitSocietyBadge } from "../components/ilit-society-badge";
 import { clinicPath } from "../content/urls";
 import type { ClinicRecord } from "../content/models";
+import { breakpointStrings } from "../styles/breakpoints";
 
 /** Optional normalized clinic record used to render a clinic detail page. */
 export interface ClinicViewProps { clinic?: ClinicRecord }
@@ -93,10 +94,40 @@ export function ClinicView({ clinic }: ClinicViewProps) {
 
   return <HalfColumnsLayout>
     <main>
-      <Breadcrumbs path={[["/", "Home"], ["/clinics/", "Clinics"], [slug, clinicName]]} css={css({ marginTop: "3em" })} />
+      <Breadcrumbs
+        path={[["/", "Home"], ["/clinics/", "Clinics"], [slug, clinicName]]}
+        css={css({ [breakpointStrings.md]: { marginTop: "3em" } })}
+      />
       <H1 css={stylesBigH1}>{clinicName} Clinic</H1>
       <Columns>
-        <Column>
+        <Column css={css({ [breakpointStrings.md]: { display: "flex", flexDirection: "column" } })}>
+          <section aria-labelledby="clinic-opening-hours" css={css({ [breakpointStrings.md]: { order: 1 } })}>
+            <h2
+              id="clinic-opening-hours"
+              css={[stylesH1, css({ marginTop: 0, [breakpointStrings.md]: { marginTop: "1em" } })]}
+            >
+              Opening Hours
+            </h2>
+            <Table>
+              <thead><tr><td>Day</td><td>Hours</td></tr></thead>
+              <tbody>{openingTimes.map((day, idx) => <tr key={idx}><td>{day.day}</td><td>{day.hours}</td></tr>)}</tbody>
+              {shotTimes.length > 0 && <tbody>
+                <tr className="faux-head"><td colSpan={2}>Shot Hours</td></tr>
+                {shotTimes.map((day, idx) => <tr key={`shot-${idx}`}><td>{day.day}</td><td>{day.hours}</td></tr>)}
+              </tbody>}
+            </Table>
+          </section>
+          <div>
+            <H2 css={[stylesH1, css({ [breakpointStrings.md]: { marginTop: 0 } })]}>Contact Information</H2>
+            <H3 css={stylesH5}>Address</H3>
+            <address css={css`white-space: pre-wrap; font-style: normal`}>{clinicAddress}</address>
+            <H3 css={stylesH5}>Phone</H3>
+            <a css={css`color: inherit`} href={`tel:${clinicPhone}`}>{clinicPhone}</a>
+            <H3 css={stylesH5}>Fax</H3>
+            <a css={css`color: inherit`} href={`fax:${clinicFax}`}>{clinicFax}</a>
+          </div>
+        </Column>
+        <Column css={css({ [breakpointStrings.md]: { order: -1 } })}>
           <MapBox css={css`height: 25em`} longitude={longitude} latitude={latitude} zoom={15} label={pinLabelName} />
           {placeId && <PrimaryAnchor
             css={css`margin-top: 1em`}
@@ -111,24 +142,6 @@ export function ClinicView({ clinic }: ClinicViewProps) {
             {clinic?.ilitSocietyUrl && <IlitSocietyBadge href={clinic.ilitSocietyUrl} variant="dark" />}
             <StrapiBlocksRenderer content={clinic?.body as any[] | undefined} />
           </Article>
-        </Column>
-        <Column>
-          <H2 css={[stylesH1, css`margin-top: 0`]}>Contact Information</H2>
-          <H3 css={stylesH5}>Address</H3>
-          <address css={css`white-space: pre-wrap; font-style: normal`}>{clinicAddress}</address>
-          <H3 css={stylesH5}>Phone</H3>
-          <a css={css`color: inherit`} href={`tel:${clinicPhone}`}>{clinicPhone}</a>
-          <H3 css={stylesH5}>Fax</H3>
-          <a css={css`color: inherit`} href={`fax:${clinicFax}`}>{clinicFax}</a>
-          <H2 css={stylesH1}>Opening Hours</H2>
-          <Table>
-            <thead><tr><td>Day</td><td>Hours</td></tr></thead>
-            <tbody>{openingTimes.map((day, idx) => <tr key={idx}><td>{day.day}</td><td>{day.hours}</td></tr>)}</tbody>
-            {shotTimes.length > 0 && <>
-              <tr className="faux-head"><td colSpan={2}>Shot Hours</td></tr>
-              {shotTimes.map((day, idx) => <tr key={`shot-${idx}`}><td>{day.day}</td><td>{day.hours}</td></tr>)}
-            </>}
-          </Table>
         </Column>
       </Columns>
     </main>
