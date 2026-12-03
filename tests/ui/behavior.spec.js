@@ -164,13 +164,13 @@ test("article contents links point to real headings and navigate to them", async
 
 test("review carousel next and back change the active review", async ({ page, baseURL }) => {
   await preparePage(page, baseURL);
-  const next = page.getByRole("button", { name: "next", exact: true });
+  const next = page.getByRole("button", { name: "Next", exact: true });
   await next.scrollIntoViewIfNeeded();
   const active = page.locator(".carousel__slide--visible article");
   const before = await active.textContent();
   await next.click();
   await expect(active).not.toHaveText(before);
-  await page.getByRole("button", { name: "previous", exact: true }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(active).toHaveText(before);
 });
 

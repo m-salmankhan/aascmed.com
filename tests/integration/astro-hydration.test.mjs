@@ -185,7 +185,7 @@ test(
       await expect
         .poll(() => page.locator('.carousel__slide--visible').innerText())
         .not.toBe(before);
-      await page.getByRole('button', { name: /^previous$/i }).click();
+      await page.getByRole('button', { name: /^back$/i }).click();
       await expect.poll(() => page.locator('.carousel__slide--visible').innerText()).toBe(before);
       await openHydrated(page, `${origin}/privacy/`);
       await expect(bookingScript).toBeAttached();
