@@ -46,6 +46,7 @@ export const stylesGlobal: CSSInterpolation = {
 
     ul: {
         listStyleType: "disc",
+        paddingInlineStart: "1.125em",
     },
     li: {
         margin: `${gridSpacing / 3}em 0`,
