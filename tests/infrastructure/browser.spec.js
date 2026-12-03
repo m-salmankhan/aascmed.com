@@ -1,7 +1,5 @@
 const { test, expect } = require("@playwright/test");
 const { preparePage, pageContract, semanticImages, installSafety } = require("../ui/helpers");
-const fs = require("node:fs");
-const ts = require("typescript");
 const path = require("node:path");
 
 const url = "https://fixture.test/";
@@ -39,46 +37,20 @@ test.beforeEach(async ({ context }) => {
 });
 
 test("standalone links without an active class still announce the current page", async ({ page }) => {
+  const { build } = await import("vite");
+  const [bundle] = await build({
+    configFile: false,
+    logLevel: "silent",
+    define: { "process.env.NODE_ENV": '"production"' },
+    build: {
+      write: false,
+      lib: { entry: path.resolve(__dirname, "../fixtures/navigation-client.tsx"), formats: ["es"] },
+    },
+  });
   await page.route("http://navigation.fixture.test/**", route =>
     route.fulfill({ contentType: "text/html", body: '<main id="root"></main>' }));
   await page.goto("http://navigation.fixture.test/blog/");
-  await page.addScriptTag({ path: path.resolve("node_modules/react/umd/react.development.js") });
-  await page.addScriptTag({ path: path.resolve("node_modules/react-dom/umd/react-dom.development.js") });
-
-  const compileTsx = filename => ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      jsx: ts.JsxEmit.React,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-    fileName: filename,
-  }).outputText;
-  const modules = {
-    link: compileTsx(path.resolve("src/navigation/link.tsx")),
-    currentPath: compileTsx(path.resolve("src/navigation/current-path.tsx")),
-  };
-  const script = `(() => {
-    const cache = {};
-    function load(name) {
-      if (cache[name]) return cache[name].exports;
-      const module = { exports: {} };
-      cache[name] = module;
-      const localRequire = request => request === "react" ? window.React :
-        request === "./current-path" ? load("currentPath") : (() => { throw new Error(request); })();
-      new Function("require", "module", "exports", ${JSON.stringify(modules.link)})(localRequire, module, module.exports);
-      return module.exports;
-    }
-    const currentPathModule = { exports: {} };
-    new Function("require", "module", "exports", ${JSON.stringify(modules.currentPath)})(
-      request => request === "react" ? window.React : (() => { throw new Error(request); })(),
-      currentPathModule, currentPathModule.exports);
-    cache.currentPath = currentPathModule;
-    const { SiteLink } = load("link");
-    window.ReactDOM.createRoot(document.getElementById("root")).render(
-      window.React.createElement(SiteLink, { href: "/blog/" }, "Footer Blog"));
-  })();`;
-  await page.addScriptTag({ content: script });
+  await page.addScriptTag({ type: "module", content: bundle.output[0].code });
 
   const blog = page.getByRole("link", { name: "Footer Blog" });
   await expect(blog).toHaveAttribute("aria-current", "page");

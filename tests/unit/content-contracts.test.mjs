@@ -73,9 +73,8 @@ test("ordering helpers preserve query order for ties and place missing or invali
 
 test("blog hero picture and image retain a fixed crop box", async () => {
   const source = await readFile(new URL("../../src/views/blog-post.tsx", import.meta.url), "utf8");
-  assert.match(source, /picture \{\s*width: 100%;\s*height: 20em;/);
-  assert.match(source, /img \{\s*width: 100%;\s*height: 20em;/);
-  assert.match(source, /picture img \{\s*height: 100%;/);
+  assert.match(source, /"picture, img":\s*\{\s*width:\s*"100%",\s*height:\s*"20em"/);
+  assert.match(source, /"picture img":\s*\{\s*height:\s*"100%"/);
 });
 test("content models stay free of framework nodes, GraphQL query types, and credentials", async () => {
   const modelText = await readFile(new URL("../../src/content/models.ts", import.meta.url), "utf8");
