@@ -259,13 +259,20 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
       await route.continue();
     });
     await page.addInitScript(() => {
+      if (location.search === '?skip-native-wipe') {
+        for (let scope = window; scope; scope = Object.getPrototypeOf(scope)) {
+          if (!Object.hasOwn(scope, 'onpagereveal')) continue;
+          delete scope.onpagereveal;
+          break;
+        }
+      }
       const origin = JSON.parse(sessionStorage.getItem('aascmed:page-wipe') || 'null');
       const cover = () => {
         const style = getComputedStyle(document.documentElement, '::before');
-        return [style.backgroundColor, style.clipPath];
+        return [style.backgroundColor, style.transform];
       };
       window.addEventListener('pageswap', ({ viewTransition }) => {
-        if (document.documentElement.dataset.pageWipe === 'out') {
+        if (document.documentElement.dataset.pageWipe === 'hold') {
           sessionStorage.setItem('test:page-wipe-cover', JSON.stringify(cover()));
         }
         if (location.search === '?skip-native-wipe') viewTransition?.skipTransition();
@@ -279,8 +286,13 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
         window.wipeIncomingCover = cover();
         const root = document.documentElement;
         function observeShrink() {
-          if (root.dataset.pageWipe !== 'in') return;
-          if (cover()[1].startsWith('path(')) window.wipeShrank = true;
+          if (!['in', 'reveal'].includes(root.dataset.pageWipe)) return;
+          const [, transform] = cover();
+          if (root.dataset.pageWipe === 'reveal' && transform !== 'none') {
+            const matrix = new DOMMatrixReadOnly(transform);
+            const scale = Math.hypot(matrix.a, matrix.b);
+            if (scale > 0.05 && scale < 0.95) window.wipeShrank = true;
+          }
           requestAnimationFrame(observeShrink);
         }
         requestAnimationFrame(observeShrink);
@@ -296,8 +308,10 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`${origin}/verification-navigation-current/${search}`);
       await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-      await page.waitForFunction(() => performance.getEntriesByType('resource')
-        .some(entry => /\/_astro\/page-wipe\.[^/]+\.js$/.test(entry.name)));
+      if (reducedMotion !== 'reduce') {
+        await page.waitForFunction(() => performance.getEntriesByType('resource')
+          .some(entry => /\/_astro\/page-wipe\.[^/]+\.js$/.test(entry.name)));
+      }
       const menu = width === 390 ? page.locator('.mobile-menu-content') : page.locator('.desktop-links');
       if (width === 390) {
         await page.locator('.mobile-menu > summary').click();
@@ -308,6 +322,10 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
       const x = box.x + 4;
       const y = box.y + 4;
       delayIncomingBundle = search === '?skip-native-wipe';
+      if (delayIncomingBundle) {
+        assert.equal(await page.evaluate(() => 'onpagereveal' in window), false);
+        await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+      }
       await page.mouse.click(x, y);
       if (width === 390) {
         await expect.poll(() => menu.evaluate(element => getComputedStyle(element, '::before').backgroundColor))

@@ -5,15 +5,49 @@
     }
 
     html[data-page-wipe]::before,
-    html[data-page-wipe='out'] .mobile-menu-content:modal::before {
+    html[data-page-wipe] :is(.mobile-menu-content:modal)::before {
       content: '';
       position: fixed;
-      inset: 0;
       z-index: 2147483647;
       pointer-events: auto;
       background: var(--page-wipe-green);
-      clip-path: var(--page-wipe-shape, none);
-      will-change: clip-path;
+    }
+
+    html:is([data-page-wipe='out'], [data-page-wipe='reveal'])::before,
+    html:is([data-page-wipe='out'], [data-page-wipe='reveal']) :is(.mobile-menu-content:modal)::before {
+      left: var(--page-wipe-x);
+      top: var(--page-wipe-y);
+      width: 320vmax;
+      width: calc(2.16 * hypot(max(var(--page-wipe-x), 100vw - var(--page-wipe-x)), max(var(--page-wipe-y), 100vh - var(--page-wipe-y))));
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      border-radius: 49% 51% 53% 47% / 51% 47% 53% 49%;
+      will-change: transform;
+    }
+
+    html:is([data-page-wipe='hold'], [data-page-wipe='in'])::before,
+    html[data-page-wipe='hold'] :is(.mobile-menu-content:modal)::before {
+      inset: 0;
+    }
+
+    html[data-page-wipe='out']::before,
+    html[data-page-wipe='out'] :is(.mobile-menu-content:modal)::before {
+      animation: page-wipe-grow 620ms cubic-bezier(0.37, 0, 0.63, 1) both;
+    }
+
+    html[data-page-wipe='reveal']::before,
+    html[data-page-wipe='reveal'] :is(.mobile-menu-content:modal)::before {
+      animation: page-wipe-reveal 580ms cubic-bezier(0.42, 0, 0.7, 1) both;
+    }
+
+    @keyframes page-wipe-grow {
+      from { transform: rotate(0deg) scale(0); }
+      to { transform: rotate(110deg) scale(1); }
+    }
+
+    @keyframes page-wipe-reveal {
+      from { transform: rotate(110deg) scale(1); }
+      to { transform: rotate(220deg) scale(0); }
     }
 
     html::view-transition-group(root),
@@ -33,38 +67,21 @@
   {
     const root = document.documentElement;
     const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
-    let frames;
-    let transition;
 
     function clearCover() {
-      if (root.dataset.pageWipe !== 'in') return;
-      delete root.dataset.pageWipe;
-      root.style.removeProperty('--page-wipe-shape');
+      if (root.dataset.pageWipe === 'in' || root.dataset.pageWipe === 'reveal') {
+        delete root.dataset.pageWipe;
+      }
     }
 
-    function shrink(start) {
-      if (!frames || root.dataset.pageWipe !== 'in') return;
-      transition?.skipTransition();
-      const clipPath = frames;
-      const lastFrame = clipPath.length - 1;
-      let previous = start;
-      let elapsed = 0;
-      function paint(now) {
-        if (root.dataset.pageWipe !== 'in') return;
-        if (!motion.matches) return clearCover();
-        // A blocked frame must not advance the reveal straight to its end.
-        elapsed += Math.min(now - previous, 48);
-        previous = now;
-        const frame = Math.round(elapsed * lastFrame / 580);
-        if (frame >= lastFrame) return clearCover();
-        root.style.setProperty('--page-wipe-shape', clipPath[frame]);
-        requestAnimationFrame(paint);
-      }
-      paint(start);
+    function reveal() {
+      if (root.dataset.pageWipe !== 'in') return;
+      root.dataset.pageWipe = 'reveal';
+      setTimeout(clearCover, 700);
     }
 
     function prepare() {
-      if (frames) return true;
+      if (root.dataset.pageWipe === 'in' || root.dataset.pageWipe === 'reveal') return true;
       let handoff;
       try {
         const stored = sessionStorage.getItem('aascmed:page-wipe');
@@ -73,39 +90,46 @@
           handoff = JSON.parse(stored);
         }
       } catch {}
-      if (!motion.matches || handoff?.to !== location.href || !(handoff.expires > Date.now())) return false;
-      if (Array.isArray(handoff.frames) && handoff.frames.length >= 2 &&
-          handoff.frames.every(path => typeof path === 'string' && CSS.supports('clip-path', path))) {
-        frames = handoff.frames;
-      } else if (Number.isFinite(handoff.x) && Number.isFinite(handoff.y)) {
-        // An already-open page may still hand off the click point alone.
-        const { x, y } = handoff;
-        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-        frames = Array.from({ length: 31 }, (_, i) => `circle(${radius * (1 - i / 30)}px at ${x}px ${y}px)`);
-      } else {
-        return false;
-      }
+      if (!motion.matches || handoff?.to !== location.href || !(handoff.expires > Date.now()) ||
+          ![handoff.x, handoff.y].every(Number.isFinite)) return false;
 
-      // Match the outgoing cover on first paint without waiting for the GSAP bundle.
+      root.style.setProperty('--page-wipe-x', handoff.x + 'px');
+      root.style.setProperty('--page-wipe-y', handoff.y + 'px');
       root.dataset.pageWipe = 'in';
-      requestAnimationFrame(shrink);
+      // The cover still reveals if this browser never delivers a pagereveal event.
+      const fallback = () => setTimeout(reveal, 'onpagereveal' in window ? 120 : 0);
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fallback, { once: true });
+      } else {
+        fallback();
+      }
       return true;
     }
 
     if (!document.prerendering) prepare();
-    window.addEventListener('pagereveal', (event) => {
-      if (prepare()) transition = event.viewTransition;
-      else event.viewTransition?.skipTransition();
+    root.addEventListener('animationend', event => {
+      if (event.animationName === 'page-wipe-reveal' && event.target === root) clearCover();
     });
-    window.addEventListener('pagehide', () => {
-      frames = undefined;
-      clearCover();
+    window.addEventListener('pagereveal', ({ viewTransition }) => {
+      if (!prepare()) {
+        viewTransition?.skipTransition();
+        return;
+      }
+      if (!viewTransition) return reveal();
+      const fallback = setTimeout(() => {
+        viewTransition.skipTransition();
+        reveal();
+      }, 90);
+      const finish = () => {
+        clearTimeout(fallback);
+        reveal();
+      };
+      viewTransition.finished.then(finish, finish);
     });
+    window.addEventListener('pagehide', clearCover);
   }
 </script>
 
 <script>
-  if ('onpagereveal' in window) {
-    void import('../navigation/page-wipe');
-  }
+  void import('../navigation/page-wipe');
 </script>
