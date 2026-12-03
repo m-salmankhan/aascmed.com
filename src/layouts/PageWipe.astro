@@ -1,11 +1,9 @@
 <style is:global>
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (pointer: fine) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     @view-transition {
       navigation: auto;
     }
-  }
 
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     html[data-page-wipe]::before,
     html[data-page-wipe] :is(.mobile-menu-content:modal)::before {
       content: '';
