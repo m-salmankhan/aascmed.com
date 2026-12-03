@@ -1,6 +1,6 @@
 # React
 
-Read [the general rules](README.md) and [TypeScript](typescript.md) first. React components and hooks are functions, so the function rules apply to them too. This site uses React 18 components inside Astro pages; see [Astro](astro.md) for how they're rendered and loaded.
+Read [the general rules](README.md) and [TypeScript](typescript.md) first. React components and hooks are functions, so the function rules apply to them too. This site uses React 19 components inside Astro pages. See [Astro](astro.md) for how they're rendered and loaded.
 
 ## Components
 
