@@ -148,6 +148,10 @@ const stylesNavigation = css`
     .brand svg, summary svg, .mobile-menu-content { transition: none; }
   }
 
+  @container (width < ${navigationRowWidthRem}rem) {
+    .brand .stacked { height: 8rem; }
+  }
+
   /* Both sides of this boundary use the same generated width. No hydration
      state or font-load handler can choose a different initial layout. */
   @container (min-width: ${navigationRowWidthRem}rem) {
