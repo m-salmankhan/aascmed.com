@@ -59,7 +59,7 @@ const stylesForm = css(
  */
 export function ContactSection(props: ContactSectionProps): React.ReactElement {
   return (
-    <section className={props.className} css={cols(12)}>
+    <section className={props.className} css={[{ paddingInline: `${gridSpacing / 2}em` }, cols(12, mediaBreakpoints.md)]}>
       <h2 css={stylesBigH1}>{props.title}</h2>
       <div css={[gridContainer(), css`margin: 0 -${gridSpacing / 2}rem`]}>
         <div css={stylesSideNotice}>
