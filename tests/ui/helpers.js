@@ -2,6 +2,7 @@ const { expect } = require("@playwright/test");
 const { sitemapLocations } = require("./contracts");
 
 const imageSelector = ':is(header, #main, footer) img:not([aria-hidden="true"]):not([role="presentation"])';
+const bookingScript = 'script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]';
 
 async function installSafety(context) {
   const violations = [];
@@ -37,6 +38,9 @@ async function openPage(page, url) {
 async function preparePage(page, url) {
   await openPage(page, url);
   const dismiss = page.getByRole("button", { name: "Dismiss", exact: true });
+  if (await page.locator('a.zd-plugin[data-type="book-button"]').count()) {
+    await expect(page.locator(bookingScript)).toBeAttached();
+  }
   if (await dismiss.count()) {
     await dismissBooking(page);
     await expect(page).toHaveURL(url);
@@ -62,7 +66,7 @@ async function preparePage(page, url) {
 
 async function dismissBooking(page) {
   // The shared booking component injects this script only after its handlers are attached.
-  await expect(page.locator('script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]')).toBeAttached();
+  await expect(page.locator(bookingScript)).toBeAttached();
   const dismiss = page.getByRole("button", { name: "Dismiss", exact: true });
   await dismiss.focus();
   await dismiss.press("Enter");
