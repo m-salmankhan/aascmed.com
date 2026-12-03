@@ -290,7 +290,7 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
           const [, transform] = cover();
           if (root.dataset.pageWipe === 'reveal' && transform !== 'none') {
             const matrix = new DOMMatrixReadOnly(transform);
-            const scale = Math.hypot(matrix.a, matrix.b);
+            const scale = Math.hypot(matrix.a, matrix.b) / Number(root.style.getPropertyValue('--page-wipe-scale'));
             if (scale > 0.05 && scale < 0.95) window.wipeShrank = true;
           }
           requestAnimationFrame(observeShrink);

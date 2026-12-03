@@ -65,6 +65,7 @@ const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefi
     <Global styles={stylesGlobal} />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
+    <PageWipe />
     <meta name="google-site-verification" content="AJxvzTXiJ6uf53Wmy2F6q-aoLvLGVCjDsHWfTU4Mhkg" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
@@ -93,7 +94,6 @@ const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefi
     <meta name="twitter:description" content={description} />
     {siteSettings.twitterHandle && <meta name="twitter:site" content={siteSettings.twitterHandle} />}
     <meta name="theme-color" content="#1C5E38" />
-    <PageWipe />
     {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
     {(analytics?.googleAnalyticsId || analytics?.googleTagManagerId) && <script is:inline>
       window.dataLayer = window.dataLayer || [];

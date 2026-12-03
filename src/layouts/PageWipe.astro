@@ -1,9 +1,11 @@
 <style is:global>
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (pointer: fine) {
     @view-transition {
       navigation: auto;
     }
+  }
 
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     html[data-page-wipe]::before,
     html[data-page-wipe] :is(.mobile-menu-content:modal)::before {
       content: '';
@@ -17,8 +19,7 @@
     html:is([data-page-wipe='out'], [data-page-wipe='reveal']) :is(.mobile-menu-content:modal)::before {
       left: var(--page-wipe-x);
       top: var(--page-wipe-y);
-      width: 320vmax;
-      width: calc(2.16 * hypot(max(var(--page-wipe-x), 100vw - var(--page-wipe-x)), max(var(--page-wipe-y), 100vh - var(--page-wipe-y))));
+      width: 160px;
       aspect-ratio: 1;
       translate: -50% -50%;
       border-radius: 49% 51% 53% 47% / 51% 47% 53% 49%;
@@ -40,13 +41,17 @@
       animation: page-wipe-reveal 580ms cubic-bezier(0.42, 0, 0.7, 1) both;
     }
 
+    html[data-page-wipe] :is(.mobile-menu-content:modal) {
+      backdrop-filter: none;
+    }
+
     @keyframes page-wipe-grow {
       from { transform: rotate(0deg) scale(0); }
-      to { transform: rotate(110deg) scale(1); }
+      to { transform: rotate(110deg) scale(var(--page-wipe-scale)); }
     }
 
     @keyframes page-wipe-reveal {
-      from { transform: rotate(110deg) scale(1); }
+      from { transform: rotate(110deg) scale(var(--page-wipe-scale)); }
       to { transform: rotate(220deg) scale(0); }
     }
 
@@ -67,6 +72,7 @@
   {
     const root = document.documentElement;
     const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+    let revealScheduled = false;
 
     function clearCover() {
       if (root.dataset.pageWipe === 'in' || root.dataset.pageWipe === 'reveal') {
@@ -75,9 +81,16 @@
     }
 
     function reveal() {
-      if (root.dataset.pageWipe !== 'in') return;
-      root.dataset.pageWipe = 'reveal';
-      setTimeout(clearCover, 700);
+      if (revealScheduled || root.dataset.pageWipe !== 'in') return;
+      revealScheduled = true;
+      // Start the CSS clock when the destination can actually paint.
+      const paintTimeout = setTimeout(clearCover, 1600);
+      requestAnimationFrame(() => {
+        clearTimeout(paintTimeout);
+        if (root.dataset.pageWipe !== 'in') return;
+        root.dataset.pageWipe = 'reveal';
+        setTimeout(clearCover, 760);
+      });
     }
 
     function prepare() {
@@ -95,6 +108,8 @@
 
       root.style.setProperty('--page-wipe-x', handoff.x + 'px');
       root.style.setProperty('--page-wipe-y', handoff.y + 'px');
+      const radius = Math.hypot(Math.max(handoff.x, innerWidth - handoff.x), Math.max(handoff.y, innerHeight - handoff.y));
+      root.style.setProperty('--page-wipe-scale', String(2.16 * radius / 160));
       root.dataset.pageWipe = 'in';
       // The cover still reveals if this browser never delivers a pagereveal event.
       const fallback = () => setTimeout(reveal, 'onpagereveal' in window ? 120 : 0);
@@ -126,7 +141,10 @@
       };
       viewTransition.finished.then(finish, finish);
     });
-    window.addEventListener('pagehide', clearCover);
+    window.addEventListener('pagehide', () => {
+      revealScheduled = false;
+      clearCover();
+    });
   }
 </script>
 

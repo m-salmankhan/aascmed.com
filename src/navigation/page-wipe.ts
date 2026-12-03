@@ -1,3 +1,5 @@
+export {};
+
 const storageKey = 'aascmed:page-wipe';
 const root = document.documentElement;
 const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
@@ -69,6 +71,8 @@ window.addEventListener('click', (event) => {
   const y = event.detail === 0 ? bounds.y + bounds.height / 2 : event.clientY;
   root.style.setProperty('--page-wipe-x', `${x}px`);
   root.style.setProperty('--page-wipe-y', `${y}px`);
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  root.style.setProperty('--page-wipe-scale', String(2.16 * radius / 160));
   root.dataset.pageWipe = 'out';
   const timer = window.setTimeout(() => {
     const current = outgoing;
@@ -87,7 +91,7 @@ window.addEventListener('click', (event) => {
       removeHandoff(current);
       if (root.dataset.pageWipe === 'hold') root.dataset.pageWipe = 'reveal';
       current.timer = window.setTimeout(clearOutgoing, 700);
-    }, 900);
+    }, 1500);
     location.assign(destination.href);
   }, growDuration);
   outgoing = { to: destination.href, timer, prefetch };
@@ -107,7 +111,8 @@ browser.navigation?.addEventListener('navigate', (rawEvent) => {
 });
 
 window.addEventListener('pageswap', ({ viewTransition }) => {
-  if (!outgoing?.handoff) viewTransition?.skipTransition();
+  if (outgoing?.handoff) clearTimeout(outgoing.timer);
+  else viewTransition?.skipTransition();
 });
 window.addEventListener('pageshow', ({ persisted }) => {
   if (persisted) clearOutgoing();
