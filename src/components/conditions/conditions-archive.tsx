@@ -45,7 +45,7 @@ const stylesThumbnail = css`
 
 const stylesArchiveTitle = css(stylesBigH1, {
     [`@media screen and (width < ${mediaBreakpoints.sm}em)`]: {
-        fontSize: "2.25rem",
+        fontSize: "1.875rem",
     },
 });
 
