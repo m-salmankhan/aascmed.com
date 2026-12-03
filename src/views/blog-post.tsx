@@ -12,6 +12,21 @@ import { Image } from "../components/media/image";
 import type { BlogRecord } from "../content/models";
 import { extractTableOfContents } from "../utils/strapi-toc";
 
+const stylesMain = css({ marginBottom: "5rem" });
+const stylesBreadcrumbs = css({ marginTop: "3em" });
+
+const stylesBlogArticle = css({
+  "& > h1": { fontSize: "clamp(2rem, 1.5rem + 2vw, 2.5em)" },
+  h3: { fontSize: "1rem" },
+});
+
+const stylesThumbnail = css({
+  width: "100%",
+  margin: "1.5em auto",
+  "picture, img": { width: "100%", height: "20em" },
+  "picture img": { height: "100%" },
+});
+
 /** Normalized blog record and browser pathname required by the detail page. */
 export interface BlogPostViewProps {
   blog: BlogRecord;
@@ -33,23 +48,17 @@ export function BlogPostView({ blog, pathname }: BlogPostViewProps) {
   const tocItems = content ? extractTableOfContents(content as any[]) : [];
 
   return <PrimarySecondaryColumnsLayout>
-    <main css={css`margin-bottom: 5rem;`}>
-      <Breadcrumbs path={[["/", "Home"], ["/blog/", "Blog"], [slug, title]]} css={css({ marginTop: "3em" })} />
-      <Article css={css({
-        "&& > h1": { fontSize: "clamp(2rem, 1.5rem + 2vw, 2.5em)" },
-        h3: { fontSize: "1rem" },
-      })}>
+    <main css={stylesMain}>
+      <Breadcrumbs path={[["/", "Home"], ["/blog/", "Blog"], [slug, title]]} css={stylesBreadcrumbs} />
+      <Article css={stylesBlogArticle}>
         <H1>{heading}</H1>
         <ShareButtons pageTitle={title} path={pathname} />
         <p>Posted on {blog.date || ""}</p>
         <Columns>
           <MainCol>
-            {blog.thumbnail && <div css={css`
-              width: 100%; margin: 1.5em auto;
-              picture { width: 100%; height: 20em; }
-              img { width: 100%; height: 20em; }
-              picture img { height: 100%; }
-            `}><Image image={blog.thumbnail} alt="" fit="cover" /></div>}
+            {blog.thumbnail && <div css={stylesThumbnail}>
+              <Image image={blog.thumbnail} alt="" fit="cover" />
+            </div>}
             {content && <BlogContent content={content as any[]} />}
             <footer><ShareButtons pageTitle={title} path={pathname} /></footer>
           </MainCol>
