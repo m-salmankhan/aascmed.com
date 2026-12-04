@@ -35,10 +35,6 @@ export function ContactForm(props: ContactFormProps): React.ReactElement {
     const [errorMsg, setErrorMsg] = useState("An unexpected error occurred. Please try again or email us at info@aascmed.com if the problem persists.");
     const formRef = useRef<HTMLFormElement>(null);
 
-    useEffect(() => {
-        if (formState !== FormState.SUCCESS) return;
-        window.fbq?.("track", "Contact");
-    }, [formState]);
     // update state variables. actual api call happens on rerender
     const formSubmisisonHandler: FormEventHandler<HTMLFormElement> = (event) => {
         event.preventDefault();
@@ -71,10 +67,6 @@ export function ContactForm(props: ContactFormProps): React.ReactElement {
             if (res === undefined) {
                 setFormState(FormState.SUCCESS);
                 setFormData(undefined);
-                window.gtag?.("event", "generate_lead", {
-                    new_customer: !!(formData.get("new_patient")?.valueOf()),
-                    clinic: (formData.get("clinic")?.toString() || "unselected")
-                });
                 return;
             }
 
