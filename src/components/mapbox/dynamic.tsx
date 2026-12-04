@@ -53,9 +53,8 @@ const stylesMapActivation = css`
     }
 `;
 
-function addPopup(
+function createMarkerPopup(
     label: string,
-    mapboxMap: mapboxgl.Map,
     longitude: number,
     latitude: number,
     popupRoots: Set<ReturnType<typeof createRoot>>,
@@ -70,8 +69,8 @@ function addPopup(
         </div>
     );
 
+    // Let the marker open the popup on activation; opening it here moves focus on load.
     const popup = new mapboxgl.Popup({ maxWidth: "50%", })
-        .addTo(mapboxMap)
         .setLngLat([longitude, latitude])
         .setDOMContent(element);
     return popup;
@@ -124,7 +123,7 @@ export const MapBox = (props: MapBoxProps): React.ReactElement => {
 
         new mapboxgl.Marker({ color: '#1C5E38' })
             .setLngLat([props.longitude, props.latitude])
-            .setPopup(addPopup(props.label, mapboxMap, props.longitude, props.latitude, popupRoots))
+            .setPopup(createMarkerPopup(props.label, props.longitude, props.latitude, popupRoots))
             .addTo(mapboxMap);
 
         return () => {

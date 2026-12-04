@@ -195,6 +195,19 @@ async function swipeUp(page, { x, y }) {
   }
 }
 
+test("clinic map does not steal focus or scroll the page on load", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    window.mapboxPopupReceivedFocus = false;
+    document.addEventListener("focusin", event => {
+      if (event.target.closest(".mapboxgl-popup")) window.mapboxPopupReceivedFocus = true;
+    });
+  });
+  await openPage(page, new URL("/clinics/crest-hill/", baseURL).href);
+  await expect(page.locator(".mapboxgl-marker")).toBeAttached();
+  expect(await page.evaluate(() => window.mapboxPopupReceivedFocus)).toBe(false);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("clinic map allows page scrolling on mobile until two taps activate it", async ({ page, baseURL, hasTouch }) => {
   await preparePage(page, new URL("/clinics/crest-hill/", baseURL).href);
   const map = page.locator(".mapboxgl-map");
