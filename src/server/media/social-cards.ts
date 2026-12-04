@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 /** Route families that have branded social cards. */
 export type SocialCardKind = 'blog' | 'conditions' | 'clinics';
 
-/** Clinic coordinates retained for stable public card URLs. */
+/** Clinic coordinates used for the satellite background and stable card URL. */
 export interface MapLocation {
   latitude: number;
   longitude: number;
@@ -35,6 +35,7 @@ export interface PublicImageBuildOptions {
   publicDir: string;
   cacheDir: string;
   fetch?: typeof fetch;
+  mapboxToken?: string;
   /** Approved CMS/CDN origins, including protocol and any custom port. */
   allowedMediaOrigins?: string[];
 }
@@ -165,25 +166,40 @@ export function socialCardPath(entry: SocialCardEntry): string {
     : basenameFromSource(entry.backgroundImage)));
   return `/og-images/${entry.kind}/${[...segments.slice(0, -1), `${segments.at(-1)}-${name}.jpg`].join('/')}`;
 }
+
+/** Build a satellite request from trusted coordinates and the configured token. */
+function clinicSatelliteUrl({ latitude, longitude }: MapLocation, token: string): string | undefined {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      Math.abs(latitude) > 85.0511 || Math.abs(longitude) > 180) {
+    return undefined;
+  }
+  const center = `${longitude},${latitude}`;
+  const marker = `pin-l+1C5E38(${center})`;
+  const query = new URLSearchParams({ access_token: token });
+  return `https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/static/${marker}/${center},18/${WIDTH}x${HEIGHT}@2x?${query}`;
+}
 /** Read and validate a local image or an allowlisted remote image with a bounded response body.
  * @param source Local file path or remote image URL.
  * @param fetcher Fetch implementation used for remote requests, including deterministic fixtures.
  * @param [allowedMediaOrigins=[]] Exact HTTP(S) origins accepted for CMS media, including any configured port.
+ * @param [allowClinicMap=false] Whether the source is the generated satellite request.
  * @returns Validated image bytes accepted by Sharp.
  */
 async function fetchImage(
   source: string,
   fetcher: typeof fetch,
   allowedMediaOrigins: string[] = [],
+  allowClinicMap = false,
 ): Promise<Buffer> {
   let bytes: Buffer;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) {
     const url = new URL(source);
     const hostname = url.hostname.toLowerCase();
     const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-    // Mapbox images stay on Mapbox; never bake them into local social cards.
     const hostIsAllowed =
-      hostname !== 'api.mapbox.com' && allowedMediaOrigins.includes(url.origin);
+      hostname === 'api.mapbox.com'
+        ? allowClinicMap && url.origin === 'https://api.mapbox.com'
+        : allowedMediaOrigins.includes(url.origin);
     if (!hostIsAllowed) {
       throw new Error(`Remote image host is not allowed: ${hostname}`);
     }
@@ -279,9 +295,10 @@ function truncateTitle(title: string, limit = 100): string {
 }
 /** Render the branded gradient, logo, and fitted title layer for an Open Graph card.
  * @param title Card title after CMS mapping.
+ * @param satellite Whether to preserve the satellite map's attribution and imagery.
  * @returns PNG bytes for compositing over the card background.
  */
-async function createOverlay(title: string): Promise<Buffer> {
+async function createOverlay(title: string, satellite: boolean): Promise<Buffer> {
   if (!fontRegistered) {
     GlobalFonts.registerFromPath(FONT, FONT_FAMILY);
     fontRegistered = true;
@@ -289,10 +306,19 @@ async function createOverlay(title: string): Promise<Buffer> {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
   const gradient = ctx.createLinearGradient(0, HEIGHT, WIDTH, 0);
-  gradient.addColorStop(0.25, 'rgba(28, 94, 56, 0.88)');
-  gradient.addColorStop(1, 'rgba(77, 162, 73, 0.84)');
+  gradient.addColorStop(0.25, satellite ? 'rgba(28, 94, 56, 0.79)' : 'rgba(28, 94, 56, 0.88)');
+  gradient.addColorStop(1, satellite ? 'rgba(77, 162, 73, 0.24)' : 'rgba(77, 162, 73, 0.84)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  if (satellite) {
+    const creditFade = ctx.createLinearGradient(0, HEIGHT - 82, 0, HEIGHT - 36);
+    creditFade.addColorStop(0, '#fff');
+    creditFade.addColorStop(1, '#fff0');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = creditFade;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   const logoMeta = await sharp(LOGO).metadata();
   const logoHeight = 70;
   const logoWidth = Math.round(logoHeight * (logoMeta.width! / logoMeta.height!));
@@ -333,17 +359,19 @@ async function createOverlay(title: string): Promise<Buffer> {
  * @param title Card title rendered into the overlay.
  * @param mediaBytes Validated background image bytes, or undefined for the branded fallback.
  * @param outputPath Destination path for the JPEG output.
+ * @param satellite Whether the background is a satellite map with attribution.
  * @returns The path of the written image.
  */
 async function renderSocialCard(
   title: string,
   mediaBytes: Buffer | undefined,
   outputPath: string,
+  satellite = false,
 ): Promise<string> {
   await mkdir(path.dirname(outputPath), { recursive: true });
   const background = mediaBytes
     ? await sharp(mediaBytes)
-        .resize(WIDTH, HEIGHT, { fit: 'cover', position: 'attention' })
+        .resize(WIDTH, HEIGHT, { fit: satellite ? 'fill' : 'cover', position: 'attention' })
         .png()
         .toBuffer()
     : await sharp({
@@ -357,7 +385,7 @@ async function renderSocialCard(
         .png()
         .toBuffer();
   await sharp(background)
-    .composite([{ input: await createOverlay(title) }])
+    .composite([{ input: await createOverlay(title, satellite) }])
     .jpeg({ quality: 85, mozjpeg: true })
     .toFile(outputPath);
   return outputPath;
@@ -438,24 +466,30 @@ export async function buildSocialCards(
     outputPaths.add(absoluteOutputPath);
     const cacheKey = `${kind}:${slug}:${mediaName}`;
     let mediaBytes: Buffer | undefined;
-    const backgroundImage = entry.backgroundImage;
+    const mapUrl = kind === 'clinics' && !entry.backgroundImage && entry.mapLocation && options.mapboxToken
+      ? clinicSatelliteUrl(entry.mapLocation, options.mapboxToken)
+      : undefined;
+    const backgroundImage = entry.backgroundImage || mapUrl;
     if (backgroundImage) {
       try {
         mediaBytes = await fetchImage(
           backgroundImage,
           fetcher,
           options.allowedMediaOrigins,
+          Boolean(mapUrl),
         );
       } catch {
         /* Missing media uses the branded fallback. */
       }
     }
+    const satellite = Boolean(mapUrl && mediaBytes);
     const contentHash = sha256(
       Buffer.concat([
         Buffer.from(CACHE_VERSION),
         Buffer.from(entry.title || 'Untitled'),
         fontBytes,
         logoBytes,
+        ...(satellite ? [Buffer.from('mapbox-satellite-v1')] : []),
         mediaBytes || Buffer.from('no-media'),
       ]),
     );
@@ -470,7 +504,7 @@ export async function buildSocialCards(
     const wasCached = outputHash !== undefined &&
       cache[cacheKey] === `${contentHash}:${outputHash}`;
     if (!wasCached) {
-      await renderSocialCard(entry.title || 'Untitled', mediaBytes, outputPath);
+      await renderSocialCard(entry.title || 'Untitled', mediaBytes, outputPath, satellite);
       cache[cacheKey] = `${contentHash}:${sha256(await readFile(outputPath))}`;
     }
     results.push({ kind, slug: entry.slug, imagePath, outputPath, wasCached });

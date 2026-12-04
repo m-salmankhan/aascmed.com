@@ -186,15 +186,14 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
       [1200, 630],
     );
     let mapboxCalledForMap = false;
+    const clinic = {
+      kind: 'clinics',
+      slug: 'fixture-clinic',
+      title: 'Fixture clinic',
+      mapLocation: { latitude: 42.3, longitude: -71.1 },
+    };
     const mapCard = await buildSocialCards(
-      [
-        {
-          kind: 'clinics',
-          slug: 'fixture-clinic',
-          title: 'Fixture clinic',
-          mapLocation: { latitude: 42.3, longitude: -71.1 },
-        },
-      ],
+      [clinic],
       {
         publicDir,
         cacheDir,
@@ -207,7 +206,7 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
     assert.equal(
       mapboxCalledForMap,
       false,
-      'clinic social cards use the branded fallback without downloading Mapbox imagery',
+      'clinic social cards use the branded fallback when no Mapbox token is configured',
     );
     assert.deepEqual(
       await sharp(mapCard[0].outputPath)
@@ -215,6 +214,40 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
         .then(({ width, height }) => [width, height]),
       [1200, 630],
     );
+    const fallback = await readFile(mapCard[0].outputPath);
+    const mapBytes = await sharp({
+      create: { width: 2400, height: 1260, channels: 3, background: '#d0b479' },
+    }).jpeg().toBuffer();
+    const fetchedMaps = [];
+    const [satellite] = await buildSocialCards([clinic], {
+      publicDir,
+      cacheDir,
+      mapboxToken: 'fixture-token',
+      fetch: async (url) => {
+        fetchedMaps.push(new URL(url));
+        return new Response(mapBytes);
+      },
+    });
+    assert.equal(fetchedMaps.length, 1);
+    assert.equal(fetchedMaps[0].origin, 'https://api.mapbox.com');
+    assert.equal(fetchedMaps[0].pathname,
+      '/styles/v1/mapbox/satellite-streets-v12/static/pin-l+1C5E38(-71.1,42.3)/-71.1,42.3,18/1200x630@2x');
+    assert.equal(fetchedMaps[0].searchParams.get('access_token'), 'fixture-token');
+    assert.equal(satellite.imagePath, mapCard[0].imagePath);
+    assert.notDeepEqual(await readFile(satellite.outputPath), fallback);
+    const creditPixel = await sharp(satellite.outputPath)
+      .extract({ left: 1000, top: 617, width: 1, height: 1 }).raw().toBuffer();
+    assert.ok(
+      creditPixel.every((value, index) => Math.abs(value - [208, 180, 121][index]) <= 4),
+      'the card leaves the map attribution area clear',
+    );
+    const [unavailable] = await buildSocialCards([clinic], {
+      publicDir,
+      cacheDir,
+      mapboxToken: 'fixture-token',
+      fetch: async () => new Response(null, { status: 503 }),
+    });
+    assert.deepEqual(await readFile(unavailable.outputPath), fallback);
     let arbitraryMapboxFetch = false;
     const arbitraryMapboxCard = await buildSocialCards(
       [
@@ -228,6 +261,7 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
       {
         publicDir,
         cacheDir,
+        mapboxToken: 'fixture-token',
         allowedMediaOrigins: ['https://api.mapbox.com'],
         fetch: async () => {
           arbitraryMapboxFetch = true;
@@ -238,7 +272,7 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
     assert.equal(
       arbitraryMapboxFetch,
       false,
-      'Mapbox imagery is never downloaded even if its origin is allowlisted',
+      'arbitrary Mapbox URLs are rejected even when its origin is allowlisted',
     );
     assert.equal(arbitraryMapboxCard[0].wasCached, false);
     const configuredOrigin = 'https://cms.example.test:8443';
@@ -294,7 +328,7 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
       'an unconfigured port must never be requested',
     );
     console.log(
-      'Public image fixtures passed: deterministic social-card bytes, cache behavior, safe paths, private cache placement, and no build-time Mapbox downloads.',
+      'Public image fixtures passed: deterministic social cards, caching, safe paths, and clinic satellite map handling.',
     );
   } finally {
     await rm(root, { recursive: true, force: true });

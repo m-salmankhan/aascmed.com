@@ -11,6 +11,8 @@ export interface PublicImagesIntegrationOptions {
   loadPublishedCollections: () => Promise<PublishedCollections>;
   /** CMS/CDN origins shared with Astro image configuration, including custom ports. */
   allowedMediaOrigins?: string[];
+  /** Public token used to request satellite imagery for clinic cards. */
+  mapboxToken?: string;
   /** Brand title prefixed to clinic social-card titles. */
   siteTitle?: string;
   /** Optional private staging directory for generated public assets. */
@@ -66,6 +68,7 @@ export function publicImagesIntegration(
             publicDir: stagingPublicDir,
             cacheDir: imageCacheDir,
             allowedMediaOrigins: options.allowedMediaOrigins,
+            mapboxToken: options.mapboxToken,
             siteTitle: options.siteTitle,
           },
         );
