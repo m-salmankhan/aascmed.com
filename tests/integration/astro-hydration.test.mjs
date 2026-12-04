@@ -137,6 +137,10 @@ test(
       );
       await openHydrated(page, `${staticOrigin}/contact/`);
       assert.equal(await page.evaluate(() => typeof window.gtag), 'function', 'the real static document installs the tag bootstrap');
+      await page.evaluate(() => {
+        window.fixtureMetaEvents = [];
+        window.fbq = (...args) => window.fixtureMetaEvents.push(args);
+      });
       cms.runtime.mode = 'validation';
       assert.equal((await submitContact(page)).status(), 400);
       await expect(page.getByText('Fixture email was rejected', { exact: true })).toBeVisible();
@@ -146,11 +150,11 @@ test(
       cms.runtime.mode = 'success';
       assert.equal((await submitContact(page)).status(), 200);
       await expect(page.getByText(/Message successfully sent!/)).toBeVisible();
-      const leads = await page.evaluate(() => window.dataLayer.filter(command => command[0] === 'event' && command[1] === 'generate_lead'));
-      assert.equal(leads.length, 1);
-      assert.equal(leads[0][0], 'event');
-      assert.equal(leads[0][1], 'generate_lead');
-      assert.equal(leads[0][2].new_customer, true);
+      const contactAnalytics = await page.evaluate(() => ({
+        google: window.dataLayer.filter(command => command[0] === 'event' && command[1] === 'generate_lead'),
+        meta: window.fixtureMetaEvents.filter(([type, event]) => type === 'track' && event === 'Contact'),
+      }));
+      assert.deepEqual(contactAnalytics, { google: [], meta: [] }, 'contact submissions do not emit analytics');
       assert.equal(cms.runtime.requests.length, 3);
       const sent = cms.runtime.requests.at(-1);
       assert.equal(
