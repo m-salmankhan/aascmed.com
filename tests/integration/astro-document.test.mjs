@@ -162,7 +162,6 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         'type="application/ld+json"',
         '"@type":"MedicalClinic"',
         'name="twitter:card"',
-        'https://fonts.googleapis.com/css2?family=Poppins:wght@300;800&display=swap',
       ]) {
         assert.ok(fixtureHtml.includes(expected), `static HTML missing ${expected}`);
       }
@@ -200,6 +199,15 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await page.setContent(fixtureHtml, { waitUntil: 'load' });
+        const poppinsDisplay = await page.locator('link[rel~="stylesheet"]').evaluateAll((links) => {
+          const poppins = links.map((link) => new URL(link.href)).find((url) =>
+            url.origin === 'https://fonts.googleapis.com' &&
+            url.pathname === '/css2' &&
+            url.searchParams.getAll('family').some((family) => /^Poppins(?::|$)/.test(family)),
+          );
+          return poppins?.searchParams.get('display');
+        });
+        assert.equal(poppinsDisplay, 'optional', 'Google-hosted Poppins must not swap in late');
         assert.equal(
           await page.locator('body').evaluate((body) => getComputedStyle(body).margin),
           '0px',
