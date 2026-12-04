@@ -98,8 +98,8 @@ export async function buildPublishedSocialCards(
   return buildSocialCards(entries(), options);
 }
 
-/** Retain clinic coordinates in existing social-card URLs without downloading a map.
- * @param clinic Published clinic whose location identifies its existing social-card URL.
+/** Read clinic coordinates for the existing social-card URL and satellite background.
+ * @param clinic Published clinic whose location identifies the map.
  * @returns Coordinates for the card URL, or undefined when the record has no complete location.
  */
 function clinicMapLocation(clinic: ClinicRecord): MapLocation | undefined {
