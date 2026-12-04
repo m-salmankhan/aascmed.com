@@ -12,7 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { buildSocialCards } from '../../src/server/media/social-cards.ts';
+import { buildSocialCards, generateSocialCard } from '../../src/server/media/social-cards.ts';
 test('shared social cards preserve paths, orientation, cache keys and remote-fetch boundaries', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'aasc-public-images-'));
   const publicDir = path.join(root, 'public');
@@ -235,11 +235,17 @@ test('shared social cards preserve paths, orientation, cache keys and remote-fet
     assert.equal(fetchedMaps[0].searchParams.get('access_token'), 'fixture-token');
     assert.equal(satellite.imagePath, mapCard[0].imagePath);
     assert.notDeepEqual(await readFile(satellite.outputPath), fallback);
-    const creditPixel = await sharp(satellite.outputPath)
-      .extract({ left: 1000, top: 617, width: 1, height: 1 }).raw().toBuffer();
-    assert.ok(
-      creditPixel.every((value, index) => Math.abs(value - [208, 180, 121][index]) <= 4),
-      'the card leaves the map attribution area clear',
+    const mapFixturePath = path.join(root, 'satellite.jpg');
+    await writeFile(mapFixturePath, mapBytes);
+    const originalStyle = await generateSocialCard({
+      title: clinic.title,
+      backgroundImage: mapFixturePath,
+      outputPath: path.join(root, 'original-style.jpg'),
+    });
+    assert.deepEqual(
+      await readFile(satellite.outputPath),
+      await readFile(originalStyle),
+      'clinic satellite imagery uses the same overlay and crop as every original social card',
     );
     const [unavailable] = await buildSocialCards([clinic], {
       publicDir,

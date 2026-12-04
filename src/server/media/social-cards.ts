@@ -295,10 +295,9 @@ function truncateTitle(title: string, limit = 100): string {
 }
 /** Render the branded gradient, logo, and fitted title layer for an Open Graph card.
  * @param title Card title after CMS mapping.
- * @param satellite Whether to preserve the satellite map's attribution and imagery.
  * @returns PNG bytes for compositing over the card background.
  */
-async function createOverlay(title: string, satellite: boolean): Promise<Buffer> {
+async function createOverlay(title: string): Promise<Buffer> {
   if (!fontRegistered) {
     GlobalFonts.registerFromPath(FONT, FONT_FAMILY);
     fontRegistered = true;
@@ -306,19 +305,10 @@ async function createOverlay(title: string, satellite: boolean): Promise<Buffer>
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
   const gradient = ctx.createLinearGradient(0, HEIGHT, WIDTH, 0);
-  gradient.addColorStop(0.25, satellite ? 'rgba(28, 94, 56, 0.79)' : 'rgba(28, 94, 56, 0.88)');
-  gradient.addColorStop(1, satellite ? 'rgba(77, 162, 73, 0.24)' : 'rgba(77, 162, 73, 0.84)');
+  gradient.addColorStop(0.25, 'rgba(28, 94, 56, 0.88)');
+  gradient.addColorStop(1, 'rgba(77, 162, 73, 0.84)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  if (satellite) {
-    const creditFade = ctx.createLinearGradient(0, HEIGHT - 82, 0, HEIGHT - 36);
-    creditFade.addColorStop(0, '#fff');
-    creditFade.addColorStop(1, '#fff0');
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = creditFade;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.globalCompositeOperation = 'source-over';
-  }
   const logoMeta = await sharp(LOGO).metadata();
   const logoHeight = 70;
   const logoWidth = Math.round(logoHeight * (logoMeta.width! / logoMeta.height!));
@@ -359,19 +349,17 @@ async function createOverlay(title: string, satellite: boolean): Promise<Buffer>
  * @param title Card title rendered into the overlay.
  * @param mediaBytes Validated background image bytes, or undefined for the branded fallback.
  * @param outputPath Destination path for the JPEG output.
- * @param satellite Whether the background is a satellite map with attribution.
  * @returns The path of the written image.
  */
 async function renderSocialCard(
   title: string,
   mediaBytes: Buffer | undefined,
   outputPath: string,
-  satellite = false,
 ): Promise<string> {
   await mkdir(path.dirname(outputPath), { recursive: true });
   const background = mediaBytes
     ? await sharp(mediaBytes)
-        .resize(WIDTH, HEIGHT, { fit: satellite ? 'fill' : 'cover', position: 'attention' })
+        .resize(WIDTH, HEIGHT, { fit: 'cover', position: 'attention' })
         .png()
         .toBuffer()
     : await sharp({
@@ -385,7 +373,7 @@ async function renderSocialCard(
         .png()
         .toBuffer();
   await sharp(background)
-    .composite([{ input: await createOverlay(title, satellite) }])
+    .composite([{ input: await createOverlay(title) }])
     .jpeg({ quality: 85, mozjpeg: true })
     .toFile(outputPath);
   return outputPath;
@@ -489,7 +477,7 @@ export async function buildSocialCards(
         Buffer.from(entry.title || 'Untitled'),
         fontBytes,
         logoBytes,
-        ...(satellite ? [Buffer.from('mapbox-satellite-v1')] : []),
+        ...(satellite ? [Buffer.from('mapbox-satellite-v2')] : []),
         mediaBytes || Buffer.from('no-media'),
       ]),
     );
@@ -504,7 +492,7 @@ export async function buildSocialCards(
     const wasCached = outputHash !== undefined &&
       cache[cacheKey] === `${contentHash}:${outputHash}`;
     if (!wasCached) {
-      await renderSocialCard(entry.title || 'Untitled', mediaBytes, outputPath, satellite);
+        await renderSocialCard(entry.title || 'Untitled', mediaBytes, outputPath);
       cache[cacheKey] = `${contentHash}:${sha256(await readFile(outputPath))}`;
     }
     results.push({ kind, slug: entry.slug, imagePath, outputPath, wasCached });
