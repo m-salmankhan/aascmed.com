@@ -199,7 +199,8 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await page.setContent(fixtureHtml, { waitUntil: 'load' });
-        const poppinsDisplay = await page.locator('link[rel~="stylesheet"]').evaluateAll((links) => {
+        const stylesheets = page.locator('link[rel~="stylesheet"][href^="https://fonts.googleapis.com/"]');
+        const poppinsDisplay = await stylesheets.evaluateAll((links) => {
           const poppins = links.map((link) => new URL(link.href)).find((url) =>
             url.origin === 'https://fonts.googleapis.com' &&
             url.pathname === '/css2' &&
