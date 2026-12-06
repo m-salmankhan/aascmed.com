@@ -6,7 +6,7 @@
 
 The renderer preserves existing `/og-images/` URLs and keeps fingerprint/cache metadata outside public output. Native Astro image handling owns responsive CMS image transformations. Both are covered by image unit tests and an actual static-build integration.
 
-The static image hook reads published blogs, conditions and clinics for social cards, stages their output outside the public asset directory and reuses cache metadata between builds. Clinic cards request a Mapbox satellite map when `PUBLIC_MAPBOX_API_KEY` and valid clinic coordinates are available. The branded fallback covers missing or unavailable maps. Reviews are not fetched for social-card generation. Canvas and sharp are application dependencies.
+The static image hook reads published blogs, conditions and clinics for their custom cards. Clinic cards request Mapbox satellite imagery when `PUBLIC_MAPBOX_API_KEY` and valid coordinates are available. Other routes using the site page layout generate a title card when they have no custom image. The Blog archive uses the newest published post by blog date. The Conditions archive uses the first published condition in CMS display order. Both use the selected record's thumbnail, with the standard green background when the image is unavailable. Astro passes each card's title and image to the build hook during prerendering. Static cards are staged privately and reused between builds. The preview server renders title cards on request.
 
 ## Responsive CMS images
 

@@ -20,7 +20,9 @@ interface Props {
   trackingSettings?: TrackingSettings;
   useTracking?: boolean;
   appendBusinessNameToTitle?: boolean;
+  ogTitle?: string;
   socialImagePath?: string;
+  socialImageAlt?: string;
   ogType?: OpenGraphType;
   noIndex?: boolean;
   structuredData?: StructuredData;
@@ -38,7 +40,9 @@ const {
   trackingSettings,
   useTracking = false,
   appendBusinessNameToTitle = true,
+  ogTitle,
   socialImagePath,
+  socialImageAlt,
   ogType = 'website',
   noIndex,
   structuredData,
@@ -76,6 +80,8 @@ const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefi
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;800&display=optional" />
+    <link rel="shortcut icon" href="/assets/favicon/favicon-120x120.png" />
+    <link rel="apple-touch-icon" href="/assets/favicon/favicon-300x300.png" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png" />
@@ -83,10 +89,12 @@ const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefi
     <link rel="icon" type="image/png" sizes="300x300" href="/assets/favicon/favicon-300x300.png" />
     <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
     <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={siteTitle} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:title" content={pageTitle} />
+    <meta property="og:title" content={ogTitle ?? pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={socialImage} />
+    {socialImageAlt && <meta property="og:image:alt" content={socialImageAlt} />}
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content={hasCustomSocialImage ? 'summary_large_image' : 'summary'} />

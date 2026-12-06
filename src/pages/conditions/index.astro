@@ -11,7 +11,9 @@ import type { ConditionViewItem } from '../../views/fixed-archive';
 const mode = pageContentMode();
 const [page, settings] = await Promise.all([getConditionsArchive(mode), getPageSettings(mode)]);
 const conditions: ConditionViewItem[] = [];
+let socialCardBackground: string | undefined;
 for await (const condition of getConditions(mode)) {
+  if (!conditions.length) socialCardBackground = condition.thumbnail?.src;
   const thumbnail = condition.thumbnail
     ? await getResponsiveMediaDescriptor(condition.thumbnail, { width: 800 })
     : condition.thumbnail;
@@ -27,8 +29,9 @@ await prepareInlineImages(page, mode, 1200);
 <SitePage
   pathname={Astro.url.pathname}
   trackingSettings={settings.trackingSettings}
-  title={page?.heading || ''}
+  title={page?.heading || 'Conditions'}
   description={page?.metaDescription || ''}
+  {socialCardBackground}
   ogType="website"
 >
   <ConditionsArchivePage

@@ -159,9 +159,10 @@ test('social-card generation streams records and preserves nested paths', async 
     await integration.hooks['astro:config:setup']({
       config: { output: 'static' },
       command: 'build',
+      updateConfig() {},
     });
     const runBuildHook = async () => {
-      await integration.hooks['astro:build:start']({ logger: { info() {} } });
+      await integration.hooks['astro:build:start']({ logger: { info() {} }, setPrerenderer() {} });
       await integration.hooks['astro:build:done']({
         dir: pathToFileURL(`${path.join(root, 'output')}${path.sep}`),
       });
@@ -206,8 +207,9 @@ test('social-card generation streams records and preserves nested paths', async 
     await lazyIntegration.hooks['astro:config:setup']({
       config: { output: 'static' },
       command: 'build',
+      updateConfig() {},
     });
-    await lazyIntegration.hooks['astro:build:start']({ logger: { info() {} } });
+    await lazyIntegration.hooks['astro:build:start']({ logger: { info() {} }, setPrerenderer() {} });
     assert.ok(
       await stat(path.join(stagingDir, 'og-images/blog/lazy-2-default.jpg')),
     );

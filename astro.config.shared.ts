@@ -58,7 +58,25 @@ const config = {
   root: '.',
   srcDir: './src',
   publicDir: './static',
-  integrations: [react(), publishedSitemap()],
+  integrations: [
+    react(),
+    publishedSitemap(),
+    {
+      name: 'aasc-preview-social-cards',
+      hooks: {
+        'astro:config:setup': ({ command, config, injectRoute, updateConfig }) => {
+          if (command === 'dev' || config.output === 'server') {
+            updateConfig({ vite: { define: { 'import.meta.env.AASC_PREVIEW_MEDIA_ORIGINS': JSON.stringify(mediaOrigins) } } });
+            injectRoute({
+              pattern: '/og-images/preview.jpg',
+              entrypoint: './src/server/media/preview-social-card.ts',
+              prerender: false,
+            });
+          }
+        },
+      },
+    },
+  ],
   image: {
     remotePatterns: mediaOrigins.map((origin) => {
       const url = new URL(origin);

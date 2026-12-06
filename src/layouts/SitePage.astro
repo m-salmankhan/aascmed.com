@@ -3,6 +3,7 @@
 import SiteDocument from './SiteDocument.astro';
 import { siteSettings } from '../config/site';
 import type { TrackingSettings } from '../content/models';
+import { PAGE_SOCIAL_CARD_HEADER, pageSocialCard, socialCardPath } from '../server/media/social-cards';
 
 type DocumentProps = import('astro/types').ComponentProps<typeof SiteDocument>;
 
@@ -10,12 +11,30 @@ type DocumentProps = import('astro/types').ComponentProps<typeof SiteDocument>;
 interface Props extends Omit<DocumentProps, 'siteSettings' | 'trackingSettings'> {
   trackingSettings?: TrackingSettings | null;
   articleSection?: string;
+  socialCardBackground?: string;
 }
-const { trackingSettings, articleSection, ...document } = Astro.props;
+const { trackingSettings, articleSection, socialCardBackground, ...document } = Astro.props;
+const socialCardTitle = document.ogTitle?.trim() || document.title?.trim() || siteSettings.title;
+let socialImagePath = document.socialImagePath;
+if (!socialImagePath && socialCardTitle) {
+  if (import.meta.env.AASC_PRERENDER_CARDS) {
+    socialImagePath = socialCardPath(pageSocialCard(document.pathname, socialCardTitle));
+    const card = new URLSearchParams({ title: socialCardTitle.slice(0, 1000) });
+    if (socialCardBackground) card.set('image', socialCardBackground);
+    Astro.response.headers.set(PAGE_SOCIAL_CARD_HEADER, card.toString());
+  } else {
+    const previewCard = new URL('/og-images/preview.jpg', Astro.url);
+    previewCard.searchParams.set('title', socialCardTitle.slice(0, 1000));
+    previewCard.searchParams.set('page', document.pathname);
+    socialImagePath = previewCard.href;
+  }
+}
 ---
 
 <SiteDocument
   {...document}
+  {socialImagePath}
+  socialImageAlt={document.socialImagePath ? undefined : socialCardTitle}
   siteSettings={siteSettings}
   trackingSettings={trackingSettings ?? undefined}
 >
