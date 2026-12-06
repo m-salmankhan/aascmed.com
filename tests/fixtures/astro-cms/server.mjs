@@ -234,6 +234,7 @@ export async function startFixtureCms() {
   }).png().toBuffer();
   const requests = [];
   const unavailableResources = new Set();
+  const mediaFixtures = new Map();
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/runtime/contact/') {
@@ -276,6 +277,12 @@ export async function startFixtureCms() {
     if (url.pathname === '/media/fixture.png') {
       response.writeHead(200, { 'content-type': 'image/png' });
       response.end(image);
+      return;
+    }
+    const mediaFixture = mediaFixtures.get(url.pathname);
+    if (mediaFixture) {
+      response.writeHead(200, { 'content-type': 'image/png' });
+      response.end(mediaFixture);
       return;
     }
     const query = qs.parse(url.search.slice(1));
@@ -360,6 +367,7 @@ export async function startFixtureCms() {
     origin,
     requests,
     unavailableResources,
+    mediaFixtures,
     runtime,
     published,
     draft,

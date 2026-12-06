@@ -1,6 +1,7 @@
 ---
 // Renders the real CMS homepage through the shared homepage view and native Astro document.
 import { HomePage } from '../components/pages/HomePage';
+import { siteSettings } from '../config/site';
 import { prepareInlineImages } from '../server/content/inline-images';
 import SitePage from '../layouts/SitePage.astro';
 import { getPageSettings, pageContentMode } from '../server/pages/common';
@@ -18,6 +19,7 @@ await prepareInlineImages(props, mode, 600);
   trackingSettings={settings.trackingSettings}
   title="Allergy, Asthma and Sinus Centers in Illinois"
   description={description}
+  ogTitle={siteSettings.title}
   appendBusinessNameToTitle={false}
   useTracking
   ogType="website"

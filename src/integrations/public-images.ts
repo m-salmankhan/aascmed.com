@@ -5,6 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PublishedCollections } from '../server/content/loaders.ts';
 import { buildPublishedSocialCards } from '../server/content/public-images.ts';
+import {
+  buildSocialCards,
+  PAGE_SOCIAL_CARD_HEADER,
+  pageSocialCard,
+  type SocialCardEntry,
+} from '../server/media/social-cards.ts';
 
 export interface PublicImagesIntegrationOptions {
   /** Create lazy published streams; the hook consumes only blogs, conditions and clinics. */
@@ -30,7 +36,9 @@ export function publicImagesIntegration(
 ): AstroIntegration {
   let isStaticBuild = false;
   let stagingPublicDir = '';
+  let imageCacheDir = '';
   let generatedPaths: string[] = [];
+  const pageCards = new Map<string, SocialCardEntry>();
 
   return {
     name: 'aasc-public-images',
@@ -39,22 +47,44 @@ export function publicImagesIntegration(
        * @param context Astro config lifecycle values used to identify build command and output mode.
        * @returns Promise<void> after storing the lifecycle flag.
        */
-      'astro:config:setup': async ({ config, command }) => {
+      'astro:config:setup': async ({ config, command, updateConfig }) => {
         isStaticBuild = command === 'build' && config.output === 'static';
+        if (isStaticBuild) {
+          updateConfig({ vite: { define: { 'import.meta.env.AASC_PRERENDER_CARDS': 'true' } } });
+        }
       },
       /** Generate social cards from lazy published streams before prerendering begins.
        * @param context Astro build logger used to report the prepared card count.
        * @returns Promise<void> after generated cards are staged for Astro's output copy hook.
        */
-      'astro:build:start': async ({ logger }) => {
+      'astro:build:start': async ({ logger, setPrerenderer }) => {
         if (!isStaticBuild) {
           return;
         }
         generatedPaths = [];
+        pageCards.clear();
+        setPrerenderer((prerenderer) => {
+          const render = prerenderer.render.bind(prerenderer);
+          prerenderer.render = async (request, route) => {
+            const response = await render(request, route);
+            const card = response.headers.get(PAGE_SOCIAL_CARD_HEADER);
+            if (card) {
+              const pathname = new URL(request.url).pathname;
+              const metadata = new URLSearchParams(card);
+              const title = metadata.get('title');
+              if (title) {
+                pageCards.set(pathname, pageSocialCard(pathname, title, metadata.get('image') ?? undefined));
+              }
+              response.headers.delete(PAGE_SOCIAL_CARD_HEADER);
+            }
+            return response;
+          };
+          return prerenderer;
+        });
         stagingPublicDir =
           options.stagingDir ||
           path.resolve(process.cwd(), '.astro', 'public-images');
-        const imageCacheDir =
+        imageCacheDir =
           options.cacheDir ||
           path.resolve(process.cwd(), '.astro', 'public-image-cache');
         const collections = await options.loadPublishedCollections();
@@ -86,6 +116,14 @@ export function publicImagesIntegration(
         }
         const copiedPaths: string[] = [];
         try {
+          if (pageCards.size) {
+            const cards = await buildSocialCards(pageCards.values(), {
+              publicDir: stagingPublicDir,
+              cacheDir: imageCacheDir,
+              allowedMediaOrigins: options.allowedMediaOrigins,
+            });
+            generatedPaths.push(...cards.map(({ imagePath }) => imagePath));
+          }
           const outputDir = fileURLToPath(dir);
           for (const imagePath of generatedPaths) {
             const relativePath = imagePath.replace(/^\/+/, '');
@@ -102,6 +140,7 @@ export function publicImagesIntegration(
           throw error;
         } finally {
           generatedPaths = [];
+          pageCards.clear();
         }
       },
     },

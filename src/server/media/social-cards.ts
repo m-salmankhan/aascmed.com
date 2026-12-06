@@ -6,7 +6,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 /** Route families that have branded social cards. */
-export type SocialCardKind = 'blog' | 'conditions' | 'clinics';
+export type SocialCardKind = 'blog' | 'conditions' | 'clinics' | 'pages';
 
 /** Clinic coordinates used for the satellite background and stable card URL. */
 export interface MapLocation {
@@ -71,6 +71,7 @@ const FONT = path.join(ASSET_DIR, 'Poppins-ExtraBold.ttf');
 const LOGO = path.join(ASSET_DIR, 'horizontal-logo.svg');
 const BRAND_PRIMARY = '#1C5E38';
 const CACHE_VERSION = 'aasc-og-v2';
+export const PAGE_SOCIAL_CARD_HEADER = 'x-aasc-social-card';
 const FONT_FAMILY = 'Poppins';
 let fontRegistered = false;
 /** Return a stable SHA-256 fingerprint for cache inputs or image bytes.
@@ -165,6 +166,18 @@ export function socialCardPath(entry: SocialCardEntry): string {
     ? `${entry.slug}-${entry.mapLocation.latitude}-${entry.mapLocation.longitude}-map`
     : basenameFromSource(entry.backgroundImage)));
   return `/og-images/${entry.kind}/${[...segments.slice(0, -1), `${segments.at(-1)}-${name}.jpg`].join('/')}`;
+}
+
+/** Describe a title card for a page without an existing social image. */
+export function pageSocialCard(pathname: string, title: string, image?: string): SocialCardEntry {
+  const route = decodeURI(pathname).replace(/^\/+|\/+$/g, '');
+  return {
+    kind: 'pages',
+    slug: route ? `${route}/card` : 'card',
+    title,
+    mediaName: 'default',
+    backgroundImage: image && /^https?:\/\//i.test(image) ? image : undefined,
+  };
 }
 
 /** Build a satellite request from trusted coordinates and the configured token. */
@@ -295,9 +308,10 @@ function truncateTitle(title: string, limit = 100): string {
 }
 /** Render the branded gradient, logo, and fitted title layer for an Open Graph card.
  * @param title Card title after CMS mapping.
+ * @param logoSource The logo file or the same SVG bundled into the preview server.
  * @returns PNG bytes for compositing over the card background.
  */
-async function createOverlay(title: string): Promise<Buffer> {
+async function createOverlay(title: string, logoSource: string | Buffer = LOGO): Promise<Buffer> {
   if (!fontRegistered) {
     GlobalFonts.registerFromPath(FONT, FONT_FAMILY);
     fontRegistered = true;
@@ -309,11 +323,11 @@ async function createOverlay(title: string): Promise<Buffer> {
   gradient.addColorStop(1, 'rgba(77, 162, 73, 0.84)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const logoMeta = await sharp(LOGO).metadata();
+  const logoMeta = await sharp(logoSource).metadata();
   const logoHeight = 70;
   const logoWidth = Math.round(logoHeight * (logoMeta.width! / logoMeta.height!));
   const logo = await loadImage(
-    await sharp(LOGO).resize(logoWidth, logoHeight).png().toBuffer(),
+    await sharp(logoSource).resize(logoWidth, logoHeight).png().toBuffer(),
   );
   ctx.drawImage(logo, 60, 40);
   const content = truncateTitle(title || 'Untitled');
@@ -345,18 +359,8 @@ async function createOverlay(title: string): Promise<Buffer> {
   );
   return canvas.toBuffer('image/png');
 }
-/** Crop an optional background, composite the branded overlay, and write the JPEG card.
- * @param title Card title rendered into the overlay.
- * @param mediaBytes Validated background image bytes, or undefined for the branded fallback.
- * @param outputPath Destination path for the JPEG output.
- * @returns The path of the written image.
- */
-async function renderSocialCard(
-  title: string,
-  mediaBytes: Buffer | undefined,
-  outputPath: string,
-): Promise<string> {
-  await mkdir(path.dirname(outputPath), { recursive: true });
+/** Prepare the same JPEG pipeline for file output and the preview response. */
+async function socialCardJpeg(title: string, mediaBytes?: Buffer, logo?: Buffer) {
   const background = mediaBytes
     ? await sharp(mediaBytes)
         .resize(WIDTH, HEIGHT, { fit: 'cover', position: 'attention' })
@@ -372,10 +376,19 @@ async function renderSocialCard(
       })
         .png()
         .toBuffer();
-  await sharp(background)
-    .composite([{ input: await createOverlay(title) }])
-    .jpeg({ quality: 85, mozjpeg: true })
-    .toFile(outputPath);
+  return sharp(background)
+    .composite([{ input: await createOverlay(title, logo) }])
+    .jpeg({ quality: 85, mozjpeg: true });
+}
+
+/** Write a social card using the standard layout and crop. */
+async function renderSocialCard(
+  title: string,
+  mediaBytes: Buffer | undefined,
+  outputPath: string,
+): Promise<string> {
+  await mkdir(path.dirname(outputPath), { recursive: true });
+  await (await socialCardJpeg(title, mediaBytes)).toFile(outputPath);
   return outputPath;
 }
 /** Generate one framework-independent Open Graph card using the branded fallback when media is unavailable.
@@ -398,6 +411,25 @@ export async function generateSocialCard({
     }
   }
   return renderSocialCard(title, base, outputPath);
+}
+
+/** Render a preview with the same renderer and bundled assets as the static build. */
+export async function renderPageSocialCard(
+  title: string,
+  font: Buffer,
+  logo: Buffer,
+  backgroundImage?: string,
+  allowedMediaOrigins: string[] = [],
+): Promise<Buffer> {
+  if (!fontRegistered) {
+    GlobalFonts.register(font, FONT_FAMILY);
+    fontRegistered = true;
+  }
+  let photo: Buffer | undefined;
+  if (backgroundImage && /^https?:\/\//i.test(backgroundImage)) {
+    photo = await fetchImage(backgroundImage, fetch, allowedMediaOrigins).catch(() => undefined);
+  }
+  return (await socialCardJpeg(title, photo, logo)).toBuffer();
 }
 /**
  * Generate a complete build-time set of public social cards. The cache key
@@ -427,7 +459,7 @@ export async function buildSocialCards(
   const results: SocialCardResult[] = [];
   const outputPaths = new Set<string>();
   for await (const entry of entries) {
-    if (!['blog', 'conditions', 'clinics'].includes(entry.kind)) {
+    if (!['blog', 'conditions', 'clinics', 'pages'].includes(entry.kind)) {
       throw new Error(`Unsupported social card kind: ${entry.kind}`);
     }
     const kind = entry.kind;
@@ -492,7 +524,7 @@ export async function buildSocialCards(
     const wasCached = outputHash !== undefined &&
       cache[cacheKey] === `${contentHash}:${outputHash}`;
     if (!wasCached) {
-        await renderSocialCard(entry.title || 'Untitled', mediaBytes, outputPath);
+      await renderSocialCard(entry.title || 'Untitled', mediaBytes, outputPath);
       cache[cacheKey] = `${contentHash}:${sha256(await readFile(outputPath))}`;
     }
     results.push({ kind, slug: entry.slug, imagePath, outputPath, wasCached });

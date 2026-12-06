@@ -5,9 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile, stat, writeFile, unlink } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { chromium } from '@playwright/test';
+import sharp from 'sharp';
 import { startFixtureCms, fixtureToken } from '../fixtures/astro-cms/server.mjs';
+import { generateSocialCard } from '../../src/server/media/social-cards.ts';
 const astroRoot = fileURLToPath(new URL('../../', import.meta.url));
 const staticOutputDir = path.join(astroRoot, 'dist');
 /** Check real build output for legacy sitemap fields and truthful CMS edit dates.
@@ -38,6 +41,23 @@ test(
     const cms = await startFixtureCms();
     const cmsUrl = cms.origin;
     const observedCmsRequests = cms.requests;
+    const archiveMedia = new Map();
+    for (const [route, color] of [['blog', '#f0b999'], ['conditions', '#dc73ac']]) {
+      const pathname = `/media/${route}-lead.png`;
+      cms.mediaFixtures.set(pathname, await sharp({
+        create: { width: 32, height: 24, channels: 3, background: color },
+      }).png().toBuffer());
+      archiveMedia.set(route, { url: cmsUrl + pathname, width: 32, height: 24, mime: 'image/png' });
+    }
+    cms.published.blogs[2].thumbnail = archiveMedia.get('blog');
+    cms.published.conditions.push({
+      ...structuredClone(cms.published.conditions[0]),
+      documentId: 'first-condition',
+      slug: 'first-condition',
+      title: 'First condition by display order',
+      order: 0,
+      thumbnail: archiveMedia.get('conditions'),
+    });
     cms.published.blogs.push({
       ...structuredClone(cms.published.blogs[0]),
       documentId: 'modified-blog',
@@ -87,6 +107,7 @@ test(
     );
     let fixtureCreated = false;
     const trackingFixtures = [];
+    const archiveCardFixtures = await mkdtemp(path.join(tmpdir(), 'aascmed-archive-cards-'));
     const trackingCases = [
       {
         name: 'analytics-only',
@@ -151,6 +172,39 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         homeHtml.includes('PUBLISHED HERO'),
         'the real homepage replaces the retired architecture proof',
       );
+      const homepageCardUrl = 'https://www.aascmed.com/og-images/pages/card-default.jpg';
+      const homepageOpenGraphTitle =
+        '<meta property="og:title" content="Allergy, Asthma and Sinus Centers">';
+      assert.ok(homeHtml.includes(homepageOpenGraphTitle));
+      assert.ok(homeHtml.includes(`<meta property="og:image" content="${homepageCardUrl}">`));
+      assert.ok(homeHtml.includes(`<meta name="twitter:image" content="${homepageCardUrl}">`));
+      assert.ok(homeHtml.includes('<meta name="twitter:card" content="summary_large_image">'));
+      for (const route of [
+        'blog', 'conditions', 'clinics', 'providers', 'service-updates', 'contact', 'privacy',
+        'service-updates/2026/03/notice',
+      ]) {
+        const pageHtml = await readFile(path.join(staticOutputDir, route, 'index.html'), 'utf8');
+        const cardPath = `og-images/pages/${route}/card-default.jpg`;
+        assert.ok(pageHtml.includes(`<meta property="og:image" content="https://www.aascmed.com/${cardPath}">`));
+        const title = pageHtml.match(/<title>(.*?) \| Allergy, Asthma and Sinus Centers<\/title>/)?.[1];
+        assert.ok(title && pageHtml.includes(`<meta property="og:image:alt" content="${title}">`));
+        const { format, width, height } = await sharp(path.join(staticOutputDir, cardPath)).metadata();
+        assert.deepEqual([format, width, height], ['jpeg', 1200, 630], route);
+        const expectedMedia = archiveMedia.get(route);
+        if (expectedMedia) {
+          const expectedCard = await generateSocialCard({
+            title,
+            backgroundImage: expectedMedia.url,
+            allowedMediaOrigins: [cmsUrl],
+            outputPath: path.join(archiveCardFixtures, `${route}.jpg`),
+          });
+          assert.deepEqual(
+            await readFile(path.join(staticOutputDir, cardPath)),
+            await readFile(expectedCard),
+            `${route} uses the selected published record's thumbnail`,
+          );
+        }
+      }
       const fixtureHtml = await readFile(
         path.join(staticOutputDir, 'verification-document-fixture/index.html'),
         'utf8',
@@ -158,10 +212,13 @@ import SiteDocument from '../layouts/SiteDocument.astro';
       for (const expected of [
         '<title>Metadata fixture | Allergy, Asthma and Sinus Centers</title>',
         'href="https://www.aascmed.com/verification-document-fixture/"',
-        'property="og:title"',
+        '<meta property="og:title" content="Metadata fixture | Allergy, Asthma and Sinus Centers">',
         'type="application/ld+json"',
         '"@type":"MedicalClinic"',
         'name="twitter:card"',
+        '<link rel="shortcut icon" href="/assets/favicon/favicon-120x120.png">',
+        '<link rel="apple-touch-icon" href="/assets/favicon/favicon-300x300.png">',
+        '<meta property="og:site_name" content="Allergy, Asthma and Sinus Centers">',
       ]) {
         assert.ok(fixtureHtml.includes(expected), `static HTML missing ${expected}`);
       }
@@ -304,6 +361,7 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         'assets/favicon/favicon-32x32.png',
         'assets/forms/patient_information.pdf',
         'assets/forms/financial_policy.pdf',
+        'og-images/pages/card-default.jpg',
         '404.html',
         '_redirects',
         '_headers',
@@ -388,7 +446,32 @@ import SiteDocument from '../layouts/SiteDocument.astro';
       }
       const homepageResponse = await fetch(base);
       assert.equal(homepageResponse.status, 200, 'the real homepage is served');
-      assert.ok((await homepageResponse.text()).includes('PUBLISHED HERO'));
+      const previewHomeHtml = await homepageResponse.text();
+      assert.ok(previewHomeHtml.includes('PUBLISHED HERO'));
+      assert.ok(previewHomeHtml.includes(homepageOpenGraphTitle));
+      const previewCardUrl = previewHomeHtml.match(/<meta property="og:image" content="([^"]+)">/)?.[1];
+      assert.ok(previewCardUrl);
+      const homepageCard = await fetch(previewCardUrl);
+      assert.equal(homepageCard.status, 200);
+      assert.match(homepageCard.headers.get('content-type') || '', /image\/jpeg/);
+      assert.match(homepageCard.headers.get('cache-control') || '', /private, no-store/);
+      assert.deepEqual(
+        Buffer.from(await homepageCard.arrayBuffer()),
+        await readFile(path.join(staticOutputDir, 'og-images/pages/card-default.jpg')),
+        'the homepage card uses the same artwork and title in both builds',
+      );
+      for (const route of ['blog', 'conditions']) {
+        const page = await fetch(`${base}/${route}/`);
+        const image = (await page.text()).match(/<meta property="og:image" content="([^"]+)">/)?.[1];
+        assert.ok(image);
+        const response = await fetch(image.replaceAll('&amp;', '&'));
+        assert.equal(response.status, 200);
+        assert.deepEqual(
+          Buffer.from(await response.arrayBuffer()),
+          await readFile(path.join(staticOutputDir, `og-images/pages/${route}/card-default.jpg`)),
+          `${route} displays the same photo and title in both builds`,
+        );
+      }
       const missing = await fetch(`${base}/unknown-public-route/`);
       assert.equal(missing.status, 404);
       const asset = await fetch(`${base}/assets/forms/patient_information.pdf`);
@@ -416,6 +499,7 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         await exited;
       }
       await cms.close();
+      await rm(archiveCardFixtures, { recursive: true, force: true });
       for (const file of trackingFixtures) {
         await unlink(file);
       }
