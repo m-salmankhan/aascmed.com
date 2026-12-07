@@ -30,17 +30,17 @@ const stylesDropdownInput = (error: boolean) => css`
   }
 `
 
-export const DropdownInput = ({ className, error, label, ...props }: DropdownInputProps): React.ReactElement => {
+export const DropdownInput = ({ className, error, label, required, ...props }: DropdownInputProps): React.ReactElement => {
   const id = useId();
   return (
     <div className={className} css={stylesDropdownInput(!!error)}>
-      <label css={stylesLabel(!!error)} htmlFor={id}>{label}</label>
+      <label css={stylesLabel(!!error)} htmlFor={id}>{label}{required && " (required)"}</label>
       {
         error &&
         <ErrorNotice css={css`margin-bottom: 1em;`}>{error}</ErrorNotice>
       }
 
-      <select {...props}>
+      <select {...props} id={id} required={required}>
         {props.children}
       </select>
     </div>

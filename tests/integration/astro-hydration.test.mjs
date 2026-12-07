@@ -15,25 +15,27 @@ async function openHydrated(page, url) {
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0, { timeout: 15000 });
   return response;
 }
-/** Fill the real contact form with public synthetic data and submit through the fixture HTTP API.
- * @param page Browser on the hydrated contact page.
- * @returns After the contact API responds to the submission.
- */
-async function submitContact(page) {
-  const form = page.locator('form').filter({ has: page.locator('input[name="subject"]') });
+/** Fill the fields shared by both contact forms, leaving email and clinic for the test. */
+async function fillCommonContactFields(form) {
   await form.locator('input[name="subject"]').fill('Synthetic browser enquiry');
   await form.locator('input[name="fullname"]').fill('Example Test Person');
-  await form.locator('input[name="email"]').fill('example@example.com');
   await form.locator('input[name="phone"]').fill('555-0100');
   await form.locator('textarea[name="message"]').fill('Synthetic test data only.');
-  await form.locator('select[name="clinic"]').selectOption({ index: 1 });
   await form.locator('input[name="new_patient"]').check();
   await form.locator('input[name="disclaimer"]').check();
+}
+
+function contactForm(page) {
+  return page.locator('form').filter({ has: page.locator('input[name="subject"]') });
+}
+
+/** Submit a completed contact form to the fixture HTTP API. */
+async function submitContact(page) {
   const response = page.waitForResponse(
     (item) =>
       new URL(item.url()).pathname === '/runtime/contact/' && item.request().method() === 'POST',
   );
-  await form.getByRole('button', { name: 'Send Message', exact: true }).click();
+  await contactForm(page).getByRole('button', { name: 'Send Message', exact: true }).click();
   return response;
 }
 test(
@@ -137,6 +139,20 @@ test(
       );
       await openHydrated(page, `${staticOrigin}/contact/`);
       assert.equal(await page.evaluate(() => typeof window.gtag), 'function', 'the real static document installs the tag bootstrap');
+      const form = contactForm(page);
+      const email = form.getByRole('textbox', { name: 'Email Address (required):', exact: true });
+      const clinic = form.getByRole('combobox', { name: 'Preferred Location (required)', exact: true });
+      const send = form.getByRole('button', { name: 'Send Message', exact: true });
+      await fillCommonContactFields(form);
+      await expect(clinic).toHaveValue('');
+      await send.click();
+      await expect(email).toBeFocused();
+      await email.fill('example@example.com');
+      await send.click();
+      await expect(clinic).toBeFocused();
+      assert.equal(cms.runtime.requests.length, 0, 'incomplete forms do not reach the API');
+      await clinic.selectOption({ index: 1 });
+
       cms.runtime.mode = 'validation';
       assert.equal((await submitContact(page)).status(), 400);
       await expect(page.getByText('Fixture email was rejected', { exact: true })).toBeVisible();
@@ -162,6 +178,23 @@ test(
       assert.equal(sent.body.newPatient, true);
       assert.equal(sent.body.disclaimer, true);
       assert.equal(sent.body.source_url, `${staticOrigin}/contact/`);
+      await openHydrated(page, `${staticOrigin}/clinics/example-clinic/`);
+      const fixedClinicForm = contactForm(page);
+      const fixedClinic = fixedClinicForm.locator('input[type="hidden"][name="clinic"]');
+      const fixedClinicEmail = fixedClinicForm.getByRole('textbox', { name: 'Email Address (required):', exact: true });
+      await expect(fixedClinicForm.getByRole('combobox')).toHaveCount(0);
+      await fillCommonContactFields(fixedClinicForm);
+      await fixedClinicForm.getByRole('button', { name: 'Send Message', exact: true }).click();
+      await expect(fixedClinicEmail).toBeFocused();
+      assert.equal(cms.runtime.requests.length, 3);
+      await fixedClinicEmail.fill('example@example.com');
+      const presetClinic = await fixedClinic.inputValue();
+      assert.ok(presetClinic);
+      assert.equal((await submitContact(page)).status(), 200);
+      await expect(page.getByText(/Message successfully sent!/)).toBeVisible();
+      assert.equal(cms.runtime.requests.length, 4);
+      assert.equal(cms.runtime.requests.at(-1).body.clinic, presetClinic);
+
       await openHydrated(page, `${origin}/`);
       const dismissBooking = page.getByRole('button', { name: 'Dismiss', exact: true });
       const bookingScript = page.locator('script[src="https://offsiteschedule.zocdoc.com/plugin/embed"]');
