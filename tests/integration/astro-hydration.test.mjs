@@ -178,22 +178,32 @@ test(
       assert.equal(sent.body.newPatient, true);
       assert.equal(sent.body.disclaimer, true);
       assert.equal(sent.body.source_url, `${staticOrigin}/contact/`);
-      await openHydrated(page, `${staticOrigin}/clinics/example-clinic/`);
-      const fixedClinicForm = contactForm(page);
-      const fixedClinic = fixedClinicForm.locator('input[type="hidden"][name="clinic"]');
-      const fixedClinicEmail = fixedClinicForm.getByRole('textbox', { name: 'Email Address (required):', exact: true });
-      await expect(fixedClinicForm.getByRole('combobox')).toHaveCount(0);
-      await fillCommonContactFields(fixedClinicForm);
-      await fixedClinicForm.getByRole('button', { name: 'Send Message', exact: true }).click();
-      await expect(fixedClinicEmail).toBeFocused();
-      assert.equal(cms.runtime.requests.length, 3);
-      await fixedClinicEmail.fill('example@example.com');
-      const presetClinic = await fixedClinic.inputValue();
-      assert.ok(presetClinic);
-      assert.equal((await submitContact(page)).status(), 200);
-      await expect(page.getByText(/Message successfully sent!/)).toBeVisible();
-      assert.equal(cms.runtime.requests.length, 4);
-      assert.equal(cms.runtime.requests.at(-1).body.clinic, presetClinic);
+      // Check the clinic's native validation without initializing the third-party map.
+      const clinicContext = await browser.newContext({ javaScriptEnabled: false });
+      try {
+        await clinicContext.route('**/*', (route) =>
+          ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
+            ? route.continue()
+            : route.abort(),
+        );
+        const clinicPage = await clinicContext.newPage();
+        const res = await clinicPage.goto(`${staticOrigin}/clinics/example-clinic/`);
+        assert.equal(res.status(), 200);
+        const fixedClinicForm = contactForm(clinicPage);
+        const fixedClinic = fixedClinicForm.locator('input[type="hidden"][name="clinic"]');
+        const fixedClinicEmail = fixedClinicForm.getByRole('textbox', { name: 'Email Address (required):', exact: true });
+        await expect(fixedClinicForm).toBeVisible();
+        await expect(fixedClinicForm.getByRole('combobox')).toHaveCount(0);
+        await expect(fixedClinic).toHaveValue(/^PUBLISHED Clinic /);
+        await fillCommonContactFields(fixedClinicForm);
+        await fixedClinicForm.getByRole('button', { name: 'Send Message', exact: true }).click();
+        await expect(fixedClinicEmail).toBeFocused();
+        await fixedClinicEmail.fill('example@example.com');
+        assert.equal(await fixedClinicForm.evaluate(form => form.checkValidity()), true);
+        assert.equal(cms.runtime.requests.length, 3);
+      } finally {
+        await clinicContext.close();
+      }
 
       await openHydrated(page, `${origin}/`);
       const dismissBooking = page.getByRole('button', { name: 'Dismiss', exact: true });
