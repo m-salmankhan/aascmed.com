@@ -135,7 +135,7 @@ export function ContactForm(props: ContactFormProps): React.ReactElement {
                     label={"Email Address"}
                     placeholder={"example@example.com"}
                     name={"email"}
-                    required={false}
+                    required={true}
                     error={fieldErrors?.email_address?.join(". ")}
                 />
                 <TextInput
@@ -155,8 +155,8 @@ export function ContactForm(props: ContactFormProps): React.ReactElement {
                 />
                 {
                     props.clinic === undefined ?
-                        <DropdownInput label={"Preferred Location"} name="clinic" defaultValue={"none"} error={fieldErrors?.clinic?.join(". ")}>
-                            <option value={"none"} disabled={true}>Select a clinic</option>
+                        <DropdownInput label={"Preferred Location"} name="clinic" required defaultValue="" error={fieldErrors?.clinic?.join(". ")}>
+                            <option value="" disabled>Select a clinic</option>
                             {props.clinicOptions.map((clinic) =>
                                 <option key={clinic} value={clinic}>{clinic}</option>
                             )}
