@@ -13,7 +13,6 @@ const temporary = [
   new URL('../../src/pages/verification-navigation-original.astro', import.meta.url),
   new URL('../../src/pages/verification-navigation-current.astro', import.meta.url),
 ];
-const font = (await readFile(new URL('../../src/server/media/assets/Poppins-ExtraBold.ttf', import.meta.url))).toString('base64');
 
 async function finishAnimations(locator) {
   await locator.evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
@@ -134,7 +133,6 @@ export function MotionFixture({ legacy }: { legacy: boolean }) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await context.route('**/*', route => {
       const url = new URL(route.request().url());
-      if (url.hostname === 'fonts.googleapis.com') return route.fulfill({ contentType: 'text/css', body: `@font-face{font-family:Poppins;src:url(data:font/ttf;base64,${font});font-weight:800;}` });
       return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.continue() : route.abort();
     });
     const page = await context.newPage();

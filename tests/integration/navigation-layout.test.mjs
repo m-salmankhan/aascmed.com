@@ -1,4 +1,4 @@
-// Compare server layout with delayed fonts/scripts, then real hydration and native interaction.
+// Compare server layout with font requests blocked and scripts delayed, then real hydration.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
@@ -29,7 +29,26 @@ async function geometry(nav) {
   });
 }
 
-test('navigation has its final layout before fonts or hydration, at different root sizes and zoom geometries', { timeout: 240000 }, async () => {
+/**
+ * Checks the fonts Chromium rendered in the homepage hero after its first contentful paint.
+ * @param page - The Playwright page displaying the homepage.
+ * @param cdp - The DevTools session for that page.
+ * @returns Resolves once both hero text elements render in Poppins.
+ * @throws When the page fails to paint or either text element renders in fallback.
+ */
+async function assertHeroFonts(page, cdp) {
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  for (const selector of ['header h2', 'header h2 + div p']) {
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    assert.ok(fonts.length > 0 && fonts.every(font => font.isCustomFont && font.familyName.startsWith('Poppins')), selector);
+  }
+}
+
+test('navigation has its final layout before hydration without separate font requests', { timeout: 240000 }, async () => {
   const cms = await startFixtureCms();
   const env = { ...process.env, STRAPI_API_URL: cms.origin, STRAPI_TOKEN: fixtureToken, STRAPI_MEDIA_ORIGINS: cms.origin,
     ASTRO_CONTENT_MODE: 'published', PUBLIC_MAPBOX_API_KEY: '' };
@@ -55,12 +74,11 @@ test('navigation has its final layout before fonts or hydration, at different ro
           const context = await browser.newContext({ javaScriptEnabled });
           await context.addInitScript(() => sessionStorage.setItem('bookingBubbleDismissed', 'true'));
           let scripts = gate();
-          let fonts = gate();
           await context.route('**/*', async route => {
             const url = new URL(route.request().url());
             if (!['127.0.0.1', 'localhost'].includes(url.hostname)) return route.abort();
             if (/\.(?:m?js)$/.test(url.pathname)) await scripts.promise;
-            if (/\.ttf$/.test(url.pathname)) await fonts.promise;
+            if (route.request().resourceType() === 'font') return route.abort();
             if (url.origin === origin && ['/', '/privacy/'].includes(url.pathname)) {
               const response = await route.fetch();
               return route.fulfill({ response, body: (await response.text()).replace('</head>', `<style>html{font-size:${root}px !important}</style></head>`) });
@@ -68,6 +86,7 @@ test('navigation has its final layout before fonts or hydration, at different ro
             return route.continue();
           });
           const page = await context.newPage();
+          const cdp = await context.newCDPSession(page);
           const errors = [];
           page.on('pageerror', error => errors.push(error.message));
           page.on('console', message => {
@@ -75,18 +94,64 @@ test('navigation has its final layout before fonts or hydration, at different ro
           });
           for (const width of [390, 960, 1280, 1440, 3440]) {
             // A fresh page tests the SSR geometry before the JavaScript module runs.
-            scripts = gate(); fonts = gate();
+            scripts = gate();
             await page.setViewportSize({ width, height: 1000 });
+            if (javaScriptEnabled && root === 16 && width === 390) {
+              const stylesheet = /\/_astro\/fonts\.[^/]+\.css$/;
+              await page.route(stylesheet, async route => {
+                await new Promise(resolve => setTimeout(resolve, 300));
+                await route.continue();
+              }, { times: 1 });
+              const devanagariAssets = /\/_astro\/Poppins-(?:Light|ExtraBold)-Devanagari\.[^/]+\.woff2$/;
+              const devanagariRequests = [];
+              await page.route(devanagariAssets, route => {
+                devanagariRequests.push(new URL(route.request().url()).pathname);
+                return route.continue();
+              });
+              await page.goto(`${origin}/`, { waitUntil: 'commit' });
+              await assertHeroFonts(page, cdp);
+              assert.deepEqual(devanagariRequests, [], 'Latin text does not request the Devanagari assets');
+              const devanagariWeights = await page.evaluate(() => Promise.all(
+                [300, 800].map(async weight => {
+                  const faces = await document.fonts.load(`${weight} 1em Poppins`, 'नमस्ते');
+                  return faces.map(face => face.weight);
+                }),
+              ));
+              assert.deepEqual(devanagariWeights, [['300'], ['800']]);
+              assert.equal(new Set(devanagariRequests).size, 2, 'both Devanagari faces load on demand');
+              await page.unroute(devanagariAssets);
+
+              let stalledRequest;
+              await page.route(stylesheet, route => { stalledRequest = route; }, { times: 1 });
+              const requested = page.waitForRequest(stylesheet);
+              await page.goto(`${origin}/`, { waitUntil: 'commit' });
+              await requested;
+              await expect(page.locator('html')).toHaveAttribute('data-loading-fonts', '');
+              await expect(page.getByRole('heading', { name: 'PUBLISHED HERO', exact: true })).toBeVisible();
+              await expect(page.locator('#site-fonts')).toHaveCount(0);
+              await stalledRequest.continue();
+              const lateStylesheet = await stalledRequest.request().response();
+              await lateStylesheet?.finished();
+              const fontCount = await page.evaluate(async () => {
+                await new Promise(requestAnimationFrame);
+                await document.fonts.ready;
+                return document.fonts.size;
+              });
+              assert.equal(fontCount, 0, 'the late stylesheet cannot replace the fallback');
+            }
             const path = width === 1440 ? '/' : '/privacy/';
             await page.goto(`${origin}${path}`, { waitUntil: 'commit' });
             const nav = page.locator('nav[aria-label="Main navigation"]');
             await expect(nav).toBeVisible();
             await expect(page.locator('#main')).toBeAttached();
             await expect(nav.locator('.desktop-links li')).toHaveCount(8);
+            await expect.poll(() => page.evaluate(() => [...document.fonts]
+              .filter(face => face.family === 'Poppins' && face.status === 'loaded')
+              .map(face => face.weight).sort())).toEqual(['300', '800']);
+            if (javaScriptEnabled && root === 16 && path === '/') await assertHeroFonts(page, cdp);
             const initial = await geometry(nav);
             if (initial.mobile) {
-              // Native controls must work while the application's modules and font
-              // are still blocked, and hydration must preserve this user action.
+              // Native controls must work before hydration and preserve this user action.
               await nav.locator('summary').focus();
               await page.keyboard.press('Enter');
               await expect(nav.locator('details')).toHaveAttribute('open', '');
@@ -95,9 +160,6 @@ test('navigation has its final layout before fonts or hydration, at different ro
             const available = before.nav[2];
             assert.equal(before.logoCount, 1, 'exactly one logo orientation is visible');
             assert.equal(before.mobile, available + 0.1 < navigationRowWidthRem * root, `CSS collapse at ${width}px / root ${root}px`);
-            fonts.release();
-            await page.evaluate(() => document.fonts.ready);
-            assert.deepEqual(await geometry(nav), before, 'font loading does not move the navbar, links or main content');
             scripts.release();
             if (javaScriptEnabled) await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
             assert.deepEqual(await geometry(nav), before, 'hydration does not change initial layout');
@@ -160,7 +222,6 @@ test('navigation has its final layout before fonts or hydration, at different ro
           }
           // Emulate the layout geometry of 200% browser zoom: half the CSS
           // viewport and double DPR, independently of root-font preferences.
-          const cdp = await context.newCDPSession(page);
           await cdp.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 500, deviceScaleFactor: 2, mobile: false });
           const summary = page.locator('summary');
           await expect(summary).toBeVisible();
@@ -189,7 +250,7 @@ test('navigation has its final layout before fonts or hydration, at different ro
             // hydrate on desktop. Shrinking back must not resurrect that menu.
             await cdp.send('Emulation.clearDeviceMetricsOverride');
             await page.setViewportSize({ width: 390, height: 844 });
-            scripts = gate(); fonts = gate();
+            scripts = gate();
             await page.goto(`${origin}/privacy/`, { waitUntil: 'commit' });
             await expect(page.locator('#main')).toBeAttached();
             await page.locator('summary').focus();
@@ -197,7 +258,7 @@ test('navigation has its final layout before fonts or hydration, at different ro
             await expect(page.locator('.mobile-menu')).toHaveAttribute('open', '');
             await page.setViewportSize({ width: 1440, height: 1000 });
             await expect(page.locator('.desktop-links')).toBeVisible();
-            fonts.release(); scripts.release();
+            scripts.release();
             await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
             await expect(page.locator('.mobile-menu')).not.toHaveAttribute('open');
             await page.setViewportSize({ width: 390, height: 844 });
