@@ -112,6 +112,28 @@ test(
         'aria-current',
         'page',
       );
+      const instagram = page.getByRole('button', { name: 'Share on Instagram' });
+      const copyLink = page.getByRole('button', { name: 'Copy page link' });
+      const shareUrl = 'https://www.aascmed.com/service-updates/2026/11/notice/';
+      await expect(copyLink).toBeHidden();
+      await instagram.press('Enter');
+      await expect(instagram).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('link', { name: 'Open Instagram DMs' })).toHaveAttribute(
+        'href',
+        'https://www.instagram.com/direct/inbox/',
+      );
+      await expect(page.getByText(/For a Story, paste the link/)).toBeVisible();
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+      await copyLink.click();
+      await expect(page.getByText('Link copied.', { exact: true })).toBeVisible();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), shareUrl);
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard unavailable'));
+      });
+      await copyLink.click();
+      await expect(page.getByRole('textbox', { name: 'Page link' })).toHaveValue(shareUrl);
+      await instagram.click();
+      await expect(copyLink).toBeHidden();
       await openHydrated(page, `${origin}/contact/`);
       const toggle = page.locator('.mobile-menu > summary');
       const nativeMenu = page.locator('.mobile-menu');
