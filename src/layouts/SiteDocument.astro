@@ -71,13 +71,26 @@ const devFonts = import.meta.env.DEV ? (await import('../styles/fonts.css?inline
     <Global styles={stylesGlobal} />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    {devFonts ? <style is:inline set:html={devFonts} /> : <link rel="stylesheet" href={fontsStylesheet} />}
     <script is:inline>
+      let siteFontsTimeout;
       if (document.fonts && Promise.allSettled) {
-        const root = document.documentElement;
-        root.dataset.loadingFonts = '';
+        document.documentElement.dataset.loadingFonts = '';
+        siteFontsTimeout = setTimeout(() => {
+          // Drop a stalled stylesheet so its fonts cannot swap in after fallback.
+          document.getElementById('site-fonts')?.remove();
+          delete document.documentElement.dataset.loadingFonts;
+        }, 1500);
+      }
+    </script>
+    {devFonts ? <style id="site-fonts" is:inline set:html={devFonts} />
+      : <link id="site-fonts" rel="stylesheet" href={fontsStylesheet} />}
+    <script is:inline>
+      if (document.documentElement.hasAttribute('data-loading-fonts')) {
         Promise.allSettled([document.fonts.load('300 1em Poppins'), document.fonts.load('800 1em Poppins')])
-          .then(() => delete root.dataset.loadingFonts);
+          .then(() => {
+            clearTimeout(siteFontsTimeout);
+            delete document.documentElement.dataset.loadingFonts;
+          });
       }
     </script>
     <PageWipe />

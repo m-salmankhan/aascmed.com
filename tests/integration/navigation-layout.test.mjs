@@ -90,8 +90,24 @@ test('navigation has its final layout before hydration without separate font req
             scripts = gate();
             await page.setViewportSize({ width, height: 1000 });
             if (javaScriptEnabled && root === 16 && width === 390) {
+              const stylesheet = /\/_astro\/fonts\.[^/]+\.css$/;
+              await page.route(stylesheet, async route => {
+                await new Promise(resolve => setTimeout(resolve, 300));
+                await route.continue();
+              }, { times: 1 });
               await page.goto(`${origin}/`, { waitUntil: 'commit' });
               await assertHeroFonts(page, cdp);
+
+              let stalledRequest;
+              await page.route(stylesheet, route => { stalledRequest = route; }, { times: 1 });
+              const requested = page.waitForRequest(stylesheet);
+              await page.goto(`${origin}/`, { waitUntil: 'commit' });
+              await requested;
+              await expect(page.locator('html')).toHaveAttribute('data-loading-fonts', '');
+              await expect(page.getByRole('heading', { name: 'PUBLISHED HERO', exact: true })).toBeVisible();
+              await expect(page.locator('#site-fonts')).toHaveCount(0);
+              await stalledRequest.continue();
+              assert.equal(await page.evaluate(() => document.fonts.size), 0, 'the late stylesheet cannot replace the fallback');
             }
             const path = width === 1440 ? '/' : '/privacy/';
             await page.goto(`${origin}${path}`, { waitUntil: 'commit' });
