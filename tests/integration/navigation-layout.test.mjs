@@ -29,6 +29,18 @@ async function geometry(nav) {
   });
 }
 
+async function assertHeroFonts(page, cdp) {
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  for (const selector of ['header h2', 'header h2 + div p']) {
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    assert.ok(fonts.length > 0 && fonts.every(font => font.isCustomFont && font.familyName.startsWith('Poppins')), selector);
+  }
+}
+
 test('navigation has its final layout before hydration without separate font requests', { timeout: 240000 }, async () => {
   const cms = await startFixtureCms();
   const env = { ...process.env, STRAPI_API_URL: cms.origin, STRAPI_TOKEN: fixtureToken, STRAPI_MEDIA_ORIGINS: cms.origin,
@@ -77,7 +89,11 @@ test('navigation has its final layout before hydration without separate font req
             // A fresh page tests the SSR geometry before the JavaScript module runs.
             scripts = gate();
             await page.setViewportSize({ width, height: 1000 });
-            const path = width === 390 || width === 1440 ? '/' : '/privacy/';
+            if (javaScriptEnabled && root === 16 && width === 390) {
+              await page.goto(`${origin}/`, { waitUntil: 'commit' });
+              await assertHeroFonts(page, cdp);
+            }
+            const path = width === 1440 ? '/' : '/privacy/';
             await page.goto(`${origin}${path}`, { waitUntil: 'commit' });
             const nav = page.locator('nav[aria-label="Main navigation"]');
             await expect(nav).toBeVisible();
@@ -86,16 +102,7 @@ test('navigation has its final layout before hydration without separate font req
             await expect.poll(() => page.evaluate(() => [...document.fonts]
               .filter(face => face.family === 'Poppins' && face.status === 'loaded')
               .map(face => face.weight).sort())).toEqual(['300', '800']);
-            if (javaScriptEnabled && root === 16 && path === '/') {
-              await cdp.send('DOM.enable');
-              await cdp.send('CSS.enable');
-              const { root: documentRoot } = await cdp.send('DOM.getDocument');
-              for (const selector of ['header h2', 'header h2 + div p']) {
-                const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: documentRoot.nodeId, selector });
-                const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-                assert.ok(fonts.length > 0 && fonts.every(font => font.isCustomFont && font.familyName.startsWith('Poppins')), selector);
-              }
-            }
+            if (javaScriptEnabled && root === 16 && path === '/') await assertHeroFonts(page, cdp);
             const initial = await geometry(nav);
             if (initial.mobile) {
               // Native controls must work before hydration and preserve this user action.
