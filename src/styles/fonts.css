@@ -1,0 +1,40 @@
+/* Poppins copyright 2020 The Poppins Project Authors. SIL OFL 1.1: /assets/fonts/Poppins-OFL.txt */
+
+/* Hold the first paint while the browser decodes the two embedded Latin fonts. */
+html[data-loading-fonts] > body {
+  display: none;
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 300;
+  font-display: optional;
+  src: url('./fonts/Poppins-Light.woff2?inline') format('woff2');
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 800;
+  font-display: optional;
+  src: url('./fonts/Poppins-ExtraBold.woff2?inline') format('woff2');
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 300;
+  font-display: optional;
+  src: url('./fonts/Poppins-Light-Devanagari.woff2') format('woff2');
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 800;
+  font-display: optional;
+  src: url('./fonts/Poppins-ExtraBold-Devanagari.woff2') format('woff2');
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}

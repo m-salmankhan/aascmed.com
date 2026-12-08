@@ -47,7 +47,6 @@ const stylesSkipToMain = css(stylesScreenReaderText, css`
 
 const stylesNavigation = css`
   container-type: inline-size;
-  &, & * { font-family: "AASC Navigation", Poppins, sans-serif; }
   font-size: ${navigationSizing.fontSize}rem;
   line-height: 1.5;
   /* Match the unhinted font advances measured at build time at any root size. */
