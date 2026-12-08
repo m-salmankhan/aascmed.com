@@ -102,8 +102,24 @@ test('navigation has its final layout before hydration without separate font req
                 await new Promise(resolve => setTimeout(resolve, 300));
                 await route.continue();
               }, { times: 1 });
+              const devanagariAssets = /\/_astro\/Poppins-(?:Light|ExtraBold)-Devanagari\.[^/]+\.woff2$/;
+              const devanagariRequests = [];
+              await page.route(devanagariAssets, route => {
+                devanagariRequests.push(new URL(route.request().url()).pathname);
+                return route.continue();
+              });
               await page.goto(`${origin}/`, { waitUntil: 'commit' });
               await assertHeroFonts(page, cdp);
+              assert.deepEqual(devanagariRequests, [], 'Latin text does not request the Devanagari assets');
+              const devanagariWeights = await page.evaluate(() => Promise.all(
+                [300, 800].map(async weight => {
+                  const faces = await document.fonts.load(`${weight} 1em Poppins`, 'नमस्ते');
+                  return faces.map(face => face.weight);
+                }),
+              ));
+              assert.deepEqual(devanagariWeights, [['300'], ['800']]);
+              assert.equal(new Set(devanagariRequests).size, 2, 'both Devanagari faces load on demand');
+              await page.unroute(devanagariAssets);
 
               let stalledRequest;
               await page.route(stylesheet, route => { stalledRequest = route; }, { times: 1 });
@@ -114,7 +130,14 @@ test('navigation has its final layout before hydration without separate font req
               await expect(page.getByRole('heading', { name: 'PUBLISHED HERO', exact: true })).toBeVisible();
               await expect(page.locator('#site-fonts')).toHaveCount(0);
               await stalledRequest.continue();
-              assert.equal(await page.evaluate(() => document.fonts.size), 0, 'the late stylesheet cannot replace the fallback');
+              const lateStylesheet = await stalledRequest.request().response();
+              await lateStylesheet?.finished();
+              const fontCount = await page.evaluate(async () => {
+                await new Promise(requestAnimationFrame);
+                await document.fonts.ready;
+                return document.fonts.size;
+              });
+              assert.equal(fontCount, 0, 'the late stylesheet cannot replace the fallback');
             }
             const path = width === 1440 ? '/' : '/privacy/';
             await page.goto(`${origin}${path}`, { waitUntil: 'commit' });
