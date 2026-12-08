@@ -1,10 +1,5 @@
 /* Poppins copyright 2020 The Poppins Project Authors. SIL OFL 1.1: /assets/fonts/Poppins-OFL.txt */
 
-/* Hold the first paint while the browser decodes the two embedded Latin fonts. */
-html[data-loading-fonts] > body {
-  display: none;
-}
-
 @font-face {
   font-family: Poppins;
   font-style: normal;

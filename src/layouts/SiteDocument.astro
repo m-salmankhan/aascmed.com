@@ -71,28 +71,44 @@ const devFonts = import.meta.env.DEV ? (await import('../styles/fonts.css?inline
     <Global styles={stylesGlobal} />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
+    <style is:inline>
+      html[data-loading-fonts] > body { display: none; }
+    </style>
     <script is:inline>
       let siteFontsTimeout;
+
+      /** Shows the page and cancels the font loading deadline. */
+      function revealSite() {
+        clearTimeout(siteFontsTimeout);
+        delete document.documentElement.dataset.loadingFonts;
+      }
+
+      /** Waits for both embedded weights and shows fallback text if either fails. */
+      function loadSiteFonts() {
+        if (document.documentElement.hasAttribute('data-loading-fonts')) {
+          Promise.allSettled([document.fonts.load('300 1em Poppins'), document.fonts.load('800 1em Poppins')])
+            .then(revealSite);
+        }
+      }
+
       if (document.fonts && Promise.allSettled) {
         document.documentElement.dataset.loadingFonts = '';
         siteFontsTimeout = setTimeout(() => {
           // Drop a stalled stylesheet so its fonts cannot swap in after fallback.
           document.getElementById('site-fonts')?.remove();
-          delete document.documentElement.dataset.loadingFonts;
+          revealSite();
         }, 1500);
       }
     </script>
-    {devFonts ? <style id="site-fonts" is:inline set:html={devFonts} />
-      : <link id="site-fonts" rel="stylesheet" href={fontsStylesheet} />}
-    <script is:inline>
-      if (document.documentElement.hasAttribute('data-loading-fonts')) {
-        Promise.allSettled([document.fonts.load('300 1em Poppins'), document.fonts.load('800 1em Poppins')])
-          .then(() => {
-            clearTimeout(siteFontsTimeout);
-            delete document.documentElement.dataset.loadingFonts;
-          });
-      }
-    </script>
+    {devFonts ? <>
+      <style id="site-fonts" is:inline set:html={devFonts} />
+      <script is:inline>loadSiteFonts();</script>
+    </> : <>
+      {/* A print-only link lets the parser continue while the font stylesheet downloads. */}
+      <link id="site-fonts" rel="stylesheet" href={fontsStylesheet} media="print" fetchpriority="high"
+        onload="this.media = 'all'; loadSiteFonts()" onerror="revealSite()" />
+      <noscript><link rel="stylesheet" href={fontsStylesheet} /></noscript>
+    </>}
     <PageWipe />
     <meta name="google-site-verification" content="AJxvzTXiJ6uf53Wmy2F6q-aoLvLGVCjDsHWfTU4Mhkg" />
     <title>{pageTitle}</title>

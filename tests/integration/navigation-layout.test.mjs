@@ -29,6 +29,13 @@ async function geometry(nav) {
   });
 }
 
+/**
+ * Checks the fonts Chromium rendered in the homepage hero after its first contentful paint.
+ * @param page - The Playwright page displaying the homepage.
+ * @param cdp - The DevTools session for that page.
+ * @returns Resolves once both hero text elements render in Poppins.
+ * @throws When the page fails to paint or either text element renders in fallback.
+ */
 async function assertHeroFonts(page, cdp) {
   await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0);
   await cdp.send('DOM.enable');
