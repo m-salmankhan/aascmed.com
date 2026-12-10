@@ -334,6 +334,10 @@ test(
           assert.match(src, /^\/_image\/?\?/, 'preview uses the same native image service on demand');
           assert.equal((await fetch(new URL(src, origin))).status, 200);
         }
+        if (pathname === '/clinical-trials/') {
+          assert.equal(await page.getByRole('heading', { name: `${draftMarker} Researcher` }).count(), 1,
+            'saved preview resolves selected draft-only profiles');
+        }
         assert.match(response.headers()['cache-control'] || '', /no-store/);
         assert.match(response.headers()['x-robots-tag'] || '', /noindex/);
         assert.ok(html.includes('noindex, nofollow'));

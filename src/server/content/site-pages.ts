@@ -96,7 +96,7 @@ export async function getSitePage(slug: string, mode: ContentMode) {
     title: item.title,
     description: typeof item.metaDescription === "string" ? item.metaDescription : "",
     blocks: objects(item.content)
-      .map((block) => mapBlock(block, origin))
+      .map((block) => mapBlock(block, origin, mode))
       .filter((block) => block != null),
   };
 }
