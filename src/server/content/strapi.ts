@@ -265,3 +265,9 @@ export async function readSingle(
   }
   return response.data == null ? null : validateEntity(response.data);
 }
+
+
+/** Allow the website to deploy before newly introduced CMS resources and token permissions. */
+export function isUnavailableContentType(error: unknown): boolean {
+  return error instanceof StrapiRequestError && [403, 404].includes(error.status ?? 0);
+}

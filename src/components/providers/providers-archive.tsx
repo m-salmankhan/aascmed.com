@@ -94,7 +94,7 @@ const Provider = ({ className, provider }: ProviderProps) => {
                             provider.image &&
                             <Thumbnail
                                 css={styleThumbnail}
-                                overlayIcon={`user-doctor`}
+                                overlayIcon={provider.profileType === "Clinical Research" ? "user" : "user-doctor"}
                                 overlayIconStyle={IconStyles.SOLID}
                                 image={provider.image}
                                 imageAlt={`An image of ${nameWithTitle}`}
@@ -104,6 +104,7 @@ const Provider = ({ className, provider }: ProviderProps) => {
                         <H2>{nameWithTitle} {retiredText}</H2>
                         {!!provider.name.degree && <span className={"degree"}>{provider.name.degree}</span>}
                     </SiteLink>
+                    {provider.role && <div>{provider.role}</div>}
                 </header>
                 <div css={stylesProviderExcerpt}>
                     {provider.excerpt}

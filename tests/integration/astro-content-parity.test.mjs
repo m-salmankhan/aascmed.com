@@ -22,6 +22,7 @@ const routes = [
   ['/service-updates/', 'PUBLISHED service-update-page'],
   ['/contact/', 'PUBLISHED contact'],
   ['/privacy/', 'PUBLISHED privacy-policy'],
+  ['/clinical-trials/', 'PUBLISHED Clinical Research Program'],
   ['/blog/article-1/', 'PUBLISHED BLOG_BODY_1'],
   ['/blog/article-2/', 'PUBLISHED BLOG_BODY_2'],
   ['/blog/article-3/', 'PUBLISHED BLOG_BODY_3'],
@@ -30,6 +31,47 @@ const routes = [
   ['/clinics/example-clinic/', 'PUBLISHED CLINIC_BODY'],
   ['/service-updates/2026/03/notice/', 'PUBLISHED UPDATE_BODY'],
 ];
+/** Seed the generic page with every supported block and a relation to an unpublished profile. */
+function addSitePages(cms) {
+  const date = '2026-04-03T14:20:00.000Z';
+  const text = (copy) => [{ type: 'paragraph', children: [{ type: 'text', text: copy }] }];
+  for (const [state, prefix] of [[cms.published, 'PUBLISHED'], [cms.draft, draftMarker]]) {
+    const blockImage = { ...state.providers[0].image, alternativeText: 'Program photo' };
+    const galleryPhoto = { ...blockImage, alternativeText: 'Gallery photo' };
+    const secondPhoto = { ...blockImage, alternativeText: 'Second carousel photo' };
+    const person = {
+      ...state.providers[0],
+      documentId: 'research-profile',
+      slug: 'research-director',
+      publishedAt: date,
+      profileType: 'Clinical Research',
+      role: 'Director of Clinical Research',
+      name: { fullName: `${prefix} Example Researcher`, qualificationAbbr: 'MPH' },
+    };
+    state.providers.push(person);
+    state['site-pages'] = [{
+      documentId: 'trial-page',
+      slug: 'clinical-trials',
+      title: 'Clinical Trials',
+      metaDescription: 'Clinical research at Allergy, Asthma and Sinus Centers.',
+      publishedAt: date,
+      updatedAt: date,
+      content: [
+        { __component: 'generic.heading', text: `${prefix} Clinical Research Program` },
+        { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
+        { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
+        { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
+        { __component: 'generic.gallery', images: [galleryPhoto] },
+        { __component: 'generic.carousel', images: [blockImage, secondPhoto] },
+        { __component: 'generic.team-profiles', people: [
+          person,
+          { ...person, documentId: 'unpublished-person', publishedAt: null, name: { fullName: `${draftMarker} Researcher` } },
+        ] },
+      ],
+    }];
+  }
+}
+
 /** Check that an embedded image fits its content column on desktop and mobile without JavaScript.
  * @param page Browser displaying the synthetic article with its large inline image.
  * @returns After both viewport geometries have been verified.
@@ -88,6 +130,7 @@ test(
   { timeout: 240000 },
   async () => {
     const cms = await startFixtureCms();
+    addSitePages(cms);
     const env = {
       ...process.env,
       DEBUG: '',
@@ -195,6 +238,38 @@ test(
         }
       }
       assert.equal((await fetch(`${staticOrigin}/blog/draft-new/`)).status, 404);
+      await page.goto(`${staticOrigin}/clinical-trials/`);
+      const clinicalPage = page.getByRole('main');
+      assert.deepEqual(await clinicalPage.getByRole('heading').allTextContents(), [
+        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'PUBLISHED Example Researcher ',
+      ]);
+      assert.equal(await clinicalPage.getByText('Director of Clinical Research').count(), 1);
+      assert.equal(await clinicalPage.getByText('MPH', { exact: true }).count(), 1);
+      assert.equal(await clinicalPage.getByText('Our research program', { exact: true }).count(), 1);
+      assert.equal(await clinicalPage.getByRole('img', { name: 'Gallery photo' }).count(), 1);
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const [left, right] = await Promise.all([
+          clinicalPage.getByText('Our focus', { exact: true }).boundingBox(),
+          clinicalPage.getByText('What to expect', { exact: true }).boundingBox(),
+        ]);
+        assert.ok(left && right);
+        if (width === 390) assert.ok(right.y > left.y, 'columns stack on narrow displays');
+        else assert.ok(right.x > left.x && right.y === left.y, 'columns share a row on wide displays');
+      }
+      const interactive = await browser.newPage();
+      await interactive.goto(`${staticOrigin}/clinical-trials/`);
+      await interactive.locator('astro-island[ssr]').waitFor({ state: 'detached' });
+      const previous = interactive.getByRole('button', { name: 'Previous image' });
+      const next = interactive.getByRole('button', { name: 'Next image' });
+      assert.ok(await previous.isDisabled());
+      await next.focus();
+      await next.press('Enter');
+      await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
+      assert.ok(await next.isDisabled());
+      await previous.press('Space');
+      await interactive.getByText('Image 1 of 2', { exact: true }).waitFor();
+      await interactive.close();
       await stop(staticServer);
       staticServer = undefined;
       const beforeSsrBuild = cms.requests.length;
@@ -292,6 +367,7 @@ test(
         ['providers', '/providers/', 'doctor-example'],
         ['clinics', '/clinics/', 'example-clinic'],
         ['service-updates', '/service-updates/2026/03/', 'notice'],
+        ['site-pages', '/', 'clinical-trials'],
       ];
       for (const [resource, prefix, oldSlug] of families) {
         const record = cms.draft[resource][0];

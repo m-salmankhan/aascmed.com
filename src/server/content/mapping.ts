@@ -299,6 +299,8 @@ export function mapStrapiProvider(entity: StrapiEntity, mediaBaseUrl?: string): 
   const review = record(source.review);
   const retirement = record(source.retirementNotice);
   const provider: ProviderRecord = {
+    profileType: source.profileType === "Clinical Research" || source.profileType === "Provider" ? source.profileType : undefined,
+    role: string(source.role),
     ...common(source, string(name?.fullName) ?? ""),
     order: number(source.order) ?? null,
     image: mapStrapiMedia(source.image, mediaBaseUrl),

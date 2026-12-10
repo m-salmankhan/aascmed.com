@@ -27,6 +27,18 @@ function civilDateParts(date: string): { year: string; month: string; day: strin
   return { year, month, day };
 }
 
+// These paths already belong to fixed routes or public asset directories.
+const reservedSitePageSlugs = new Set([
+  "404", "500", "admin", "assets", "blog", "clinics", "conditions", "contact", "og-images", "privacy",
+  "providers", "service-updates", "services",
+]);
+
+export function sitePagePath(slug: unknown): string | null {
+  return typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reservedSitePageSlugs.has(slug)
+    ? `/${slug}/`
+    : null;
+}
+
 /** Return the canonical blog route.
  * @param slug Blog record's URL slug, when available.
  * @returns `/blog/<slug>/`, or null for an absent or unsafe slug.

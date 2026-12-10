@@ -5,15 +5,17 @@ import {
   conditionPath,
   providerPath,
   serviceUpdatePath,
+  sitePagePath,
 } from '../../content/urls.ts';
-import { createClient, readRecords } from './strapi.ts';
+import { createClient, isUnavailableContentType, readRecords } from './strapi.ts';
 
 export type PublishedRouteKind =
   | 'blog'
   | 'condition'
   | 'provider'
   | 'clinic'
-  | 'service-update';
+  | 'service-update'
+  | 'site-page';
 export interface PublishedRouteManifestEntry {
   pathname: string;
   kind: PublishedRouteKind;
@@ -102,6 +104,20 @@ export async function getPublishedRouteManifest(
     })) {
       const update = { slug: textField(item.slug), date: textField(item.date) };
       addRoute(serviceUpdatePath(update), 'service-update', item.updatedAt);
+    }
+  }
+
+  if (!kind || kind === 'site-page') {
+    try {
+      for await (const item of readRecords(client.collection('site-pages'), {
+        status: 'published',
+        fields: ['slug', 'updatedAt'],
+        sort: ['documentId:asc'],
+      })) {
+        addRoute(sitePagePath(item.slug), 'site-page', item.updatedAt);
+      }
+    } catch (error) {
+      if (!isUnavailableContentType(error)) throw error;
     }
   }
 

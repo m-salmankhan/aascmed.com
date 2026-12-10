@@ -5,24 +5,13 @@ import { prepareInlineImages } from '../../server/content/inline-images';
 import SitePage from '../../layouts/SitePage.astro';
 import { getProvidersPage, getProviders } from '../../server/content/loaders';
 import { getPageSettings, pageContentMode } from '../../server/pages/common';
-import { providerPath } from '../../content/urls';
-import { createExcerpt } from '../../utils/strapi-excerpt';
-import { getResponsiveMediaDescriptor } from '../../server/content/astro-media';
-import type { ProviderViewItem } from '../../views/fixed-archive';
+import { getProviderSummary } from '../../server/pages/provider-summary';
+import type { ProviderViewItem } from '../../components/providers/profile-list';
 const mode = pageContentMode();
 const [page, settings] = await Promise.all([getProvidersPage(mode), getPageSettings(mode)]);
 const providers: ProviderViewItem[] = [];
 for await (const provider of getProviders(mode)) {
-  const image = provider.image
-    ? await getResponsiveMediaDescriptor(provider.image, { width: 600, aspectRatio: 1 })
-    : provider.image;
-  providers.push({
-    slug: providerPath(provider.slug) || '/providers/',
-    excerpt: provider.body ? createExcerpt(provider.body, 600) : '',
-    name: provider.name,
-    retired: provider.retirementNotice?.retired || false,
-    image,
-  });
+  providers.push(await getProviderSummary(provider));
 }
 await prepareInlineImages(page, mode, 1200);
 ---
