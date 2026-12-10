@@ -59,6 +59,9 @@ const socialImage = socialImageUrl(
 );
 const isPreview = import.meta.env.PUBLIC_ASTRO_TARGET !== 'static';
 const shouldNoIndex = isPreview || noIndex === true;
+const businessProfileVerification = !isPreview && pathname === '/'
+  ? process.env.AASC_BUSINESS_PROFILE_VERIFICATION?.trim()
+  : undefined;
 const analytics = !isPreview && useTracking ? trackingSettings : undefined;
 const jsonLd = structuredData ? serializeStructuredData(structuredData) : undefined;
 // The React refresh plugin fails on direct CSS requests in Astro dev.
@@ -110,6 +113,9 @@ const devFonts = import.meta.env.DEV ? (await import('../styles/fonts.css?inline
       <noscript><link rel="stylesheet" href={fontsStylesheet} /></noscript>
     </>}
     <PageWipe />
+    {businessProfileVerification &&
+      <meta name="business-profile-verification" content={businessProfileVerification} />
+    }
     <meta name="google-site-verification" content="AJxvzTXiJ6uf53Wmy2F6q-aoLvLGVCjDsHWfTU4Mhkg" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
