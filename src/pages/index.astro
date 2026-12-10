@@ -21,6 +21,11 @@ await prepareInlineImages(props, mode, 600);
   description={description}
   ogTitle={siteSettings.title}
   appendBusinessNameToTitle={false}
+  businessProfileVerification={
+    process.env.CONTEXT === 'production'
+      ? "CEoK7RqmNDHUcRsl7EuEuTxBrpt6cj1S1p3mQdRhulc"
+      : undefined
+  }
   useTracking
   ogType="website"
 >

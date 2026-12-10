@@ -24,6 +24,7 @@ interface Props {
   socialImagePath?: string;
   socialImageAlt?: string;
   ogType?: OpenGraphType;
+  businessProfileVerification?: string;
   noIndex?: boolean;
   structuredData?: StructuredData;
 }
@@ -44,6 +45,7 @@ const {
   socialImagePath,
   socialImageAlt,
   ogType = 'website',
+  businessProfileVerification,
   noIndex,
   structuredData,
 } = Astro.props;
@@ -110,6 +112,9 @@ const devFonts = import.meta.env.DEV ? (await import('../styles/fonts.css?inline
       <noscript><link rel="stylesheet" href={fontsStylesheet} /></noscript>
     </>}
     <PageWipe />
+    {!isPreview && pathname === '/' && businessProfileVerification &&
+      <meta name="business-profile-verification" content={businessProfileVerification} />
+    }
     <meta name="google-site-verification" content="AJxvzTXiJ6uf53Wmy2F6q-aoLvLGVCjDsHWfTU4Mhkg" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />

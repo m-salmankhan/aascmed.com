@@ -89,6 +89,7 @@ test(
               ASTRO_CONTENT_MODE: 'published',
               STRAPI_MEDIA_ORIGINS: cmsUrl,
               PUBLIC_MAPBOX_API_KEY: '',
+              CONTEXT: 'production',
             },
             cwd: astroRoot,
             stdio: 'inherit',
@@ -172,6 +173,11 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         homeHtml.includes('PUBLISHED HERO'),
         'the real homepage replaces the retired architecture proof',
       );
+      const verificationMeta = /<meta name="business-profile-verification" content="[^"]+">/g;
+      const homeHead = homeHtml.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? '';
+      const homeTags = homeHead.match(verificationMeta);
+      assert.equal(homeTags?.length, 1, 'one Business Hub tag in the homepage head');
+      assert.deepEqual(homeHtml.match(verificationMeta), homeTags);
       const homepageCardUrl = 'https://www.aascmed.com/og-images/pages/card-default.jpg';
       const homepageOpenGraphTitle =
         '<meta property="og:title" content="Allergy, Asthma and Sinus Centers">';
@@ -184,6 +190,7 @@ import SiteDocument from '../layouts/SiteDocument.astro';
         'service-updates/2026/03/notice',
       ]) {
         const pageHtml = await readFile(path.join(staticOutputDir, route, 'index.html'), 'utf8');
+        assert.doesNotMatch(pageHtml, /name="business-profile-verification"/, route);
         const cardPath = `og-images/pages/${route}/card-default.jpg`;
         assert.ok(pageHtml.includes(`<meta property="og:image" content="https://www.aascmed.com/${cardPath}">`));
         const title = pageHtml.match(/<title>(.*?) \| Allergy, Asthma and Sinus Centers<\/title>/)?.[1];
@@ -381,6 +388,7 @@ import SiteDocument from '../layouts/SiteDocument.astro';
       app = spawn(process.execPath, ['dist-ssr/server/entry.mjs'], {
         env: {
           ...process.env,
+          CONTEXT: 'production',
           HOST: '127.0.0.1',
           PORT: String(portProbe),
           PREVIEW_FRAME_ORIGINS: 'https://editor.example.test:8443',
@@ -439,6 +447,7 @@ import SiteDocument from '../layouts/SiteDocument.astro';
       assert.equal(homepageResponse.status, 200, 'the real homepage is served');
       const previewHomeHtml = await homepageResponse.text();
       assert.ok(previewHomeHtml.includes('PUBLISHED HERO'));
+      assert.doesNotMatch(previewHomeHtml, /name="business-profile-verification"/);
       assert.ok(previewHomeHtml.includes(homepageOpenGraphTitle));
       const previewCardUrl = previewHomeHtml.match(/<meta property="og:image" content="([^"]+)">/)?.[1];
       assert.ok(previewCardUrl);
