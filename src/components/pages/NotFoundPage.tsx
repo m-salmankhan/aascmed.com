@@ -6,9 +6,9 @@ import { ReactPage, type PageContextProps } from '../ReactPage';
  * @param props Current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function NotFoundPage({ pathname, announcement }: PageContextProps) {
+export function NotFoundPage({ pathname, announcement, navigation }: PageContextProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <NotFoundView />
     </ReactPage>
   );

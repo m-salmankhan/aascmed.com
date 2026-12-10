@@ -69,6 +69,18 @@ function addSitePages(cms) {
         ] },
       ],
     }];
+    state['top-navigation'] = {
+      documentId: 'top-navigation',
+      links: [
+        { label: 'Patient Education', path: '/conditions/' },
+        ...['Information for New Patients and Their Families', 'Our Team', 'Practice Locations', 'Patient Portal'].map(
+          (label, index) => ({ label, path: `/example-link-${index}/` }),
+        ),
+        { label: 'Clinical Trials', page: state['site-pages'][0] },
+        { label: 'Contact', path: '/contact/' },
+        { label: `${draftMarker} Item`, page: { slug: 'draft-new', publishedAt: null } },
+      ],
+    };
   }
 }
 
@@ -190,6 +202,11 @@ test(
         env,
       );
       await ready(staticServer, staticOrigin);
+      for (const pathname of ['/', '/providers/']) {
+        const html = await (await fetch(`${staticOrigin}${pathname}`)).text();
+        assert.ok(!html.includes('Example Researcher'), 'research profiles stay out of provider listings');
+        assert.ok(html.includes('Example Doctor'), 'existing provider entries without a profile type stay visible');
+      }
       for (const [pathname, marker] of routes) {
         const response = await page.goto(`${staticOrigin}${pathname}`, {
           waitUntil: 'domcontentloaded',
@@ -269,6 +286,19 @@ test(
       assert.ok(await next.isDisabled());
       await previous.press('Space');
       await interactive.getByText('Image 1 of 2', { exact: true }).waitFor();
+      await interactive.setViewportSize({ width: 1280, height: 900 });
+      const desktop = interactive.getByRole('navigation', { name: 'Main navigation' }).locator('.desktop-links');
+      assert.equal(await desktop.getByRole('link', { name: 'Clinical Trials' }).getAttribute('aria-current'), 'page');
+      assert.deepEqual((await desktop.getByRole('link').allTextContents()).slice(-2), ['Clinical Trials', 'Contact']);
+      assert.equal(await interactive.locator('body').evaluate((body) => body.scrollWidth), 1280);
+      await interactive.setViewportSize({ width: 390, height: 844 });
+      await interactive.locator('summary').click();
+      const mobile = interactive.getByRole('dialog', { name: 'Mobile menu' });
+      await mobile.waitFor();
+      assert.deepEqual((await mobile.getByRole('link').allTextContents()).slice(-2), ['Clinical Trials', 'Contact']);
+      assert.equal(await mobile.getByRole('link', { name: 'Clinical Trials' }).getAttribute('href'), '/clinical-trials/');
+      await interactive.keyboard.press('Escape');
+      await mobile.waitFor({ state: 'hidden' });
       await interactive.close();
       await stop(staticServer);
       staticServer = undefined;

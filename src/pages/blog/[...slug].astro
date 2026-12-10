@@ -45,5 +45,5 @@ await prepareInlineImages(blog, mode, 1200);
   articleSection="blog"
   {socialImagePath}
 >
-  <BlogPage client:load pathname={Astro.url.pathname} announcement={settings.announcement} {blog} />
+  <BlogPage client:load pathname={Astro.url.pathname} announcement={settings.announcement} navigation={settings.navigation} {blog} />
 </SitePage>

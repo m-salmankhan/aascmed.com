@@ -26,7 +26,7 @@ await prepareInlineImages(page, mode, 1200);
   <ClinicsArchivePage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     heading={page?.heading || 'Clinics'}
     blocks={page?.text}
     {practices}

@@ -4,6 +4,7 @@ import AnnouncementBanner from './AnnouncementBanner';
 import { CurrentPathProvider } from '../navigation/current-path';
 import { PublicConfigProvider } from '../config/public-context';
 import { SiteDataProvider } from '../data/site-data';
+import type { NavigationItem } from "./header/navigation-config.mts";
 import type { AnnouncementSettings } from '../content/models';
 import { astroPublicConfig } from '../config/public';
 import { siteSettings } from '../config/site';
@@ -12,6 +13,7 @@ import { siteSettings } from '../config/site';
 export interface PageContextProps {
   pathname: string;
   announcement: AnnouncementSettings | null;
+  navigation?: readonly NavigationItem[];
 }
 
 /** A React child tree rendered inside the common site providers. */
@@ -23,10 +25,10 @@ interface ReactPageProps extends PageContextProps {
  * @param props Page children, current pathname and optional announcement.
  * @returns The children and optional banner inside the shared providers.
  */
-export function ReactPage({ pathname, announcement, children }: ReactPageProps) {
+export function ReactPage({ pathname, announcement, navigation, children }: ReactPageProps) {
   return (
     <PublicConfigProvider value={astroPublicConfig}>
-      <SiteDataProvider value={{ siteSettings }}>
+      <SiteDataProvider value={{ siteSettings, navigation }}>
         <CurrentPathProvider path={pathname}>
           {announcement && <AnnouncementBanner announcement={announcement} />}
           {children}

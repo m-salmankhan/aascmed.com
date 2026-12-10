@@ -9,9 +9,9 @@ type BlogPageProps = PageContextProps & ComponentProps<typeof BlogPostView>;
  * @param props Normalized blog record, current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function BlogPage({ pathname, announcement, ...props }: BlogPageProps) {
+export function BlogPage({ pathname, announcement, navigation, ...props }: BlogPageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <BlogPostView {...props} pathname={pathname} />
     </ReactPage>
   );

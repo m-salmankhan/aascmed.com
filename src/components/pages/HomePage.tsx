@@ -10,9 +10,9 @@ type HomePageProps = PageContextProps & ComponentProps<typeof HomeView>;
  * @param props Normalized homepage sections, current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function HomePage({ pathname, announcement, ...props }: HomePageProps) {
+export function HomePage({ pathname, announcement, navigation, ...props }: HomePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <App>
         <HomeView {...props} />
       </App>

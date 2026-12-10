@@ -1,5 +1,10 @@
 import { ZocDocURL } from "../../config/booking.mts";
 
+export interface NavigationItem {
+  href: string;
+  label: string;
+}
+
 /** The rendered menu is also the source of labels for build-time measurement. */
 export const navigationItems = [
   { href: "/conditions/", label: "Patient Education" },

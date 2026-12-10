@@ -35,7 +35,7 @@ await prepareInlineImages(update, pageContentMode(), 1200);
   <ServiceUpdatePage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     serviceUpdate={update}
   />
 </SitePage>

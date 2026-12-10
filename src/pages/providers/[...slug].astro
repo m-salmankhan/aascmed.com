@@ -64,7 +64,7 @@ await prepareInlineImages(provider, mode, 800);
   <ProviderPage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     {provider}
   />
 </SitePage>

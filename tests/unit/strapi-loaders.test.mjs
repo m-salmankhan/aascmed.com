@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createServer } from "node:http";
 import { getPublishedRouteManifest } from "../../src/server/content/routes.ts";
+import { getTopNavigation } from "../../src/server/content/top-navigation.ts";
 import { clinicPath } from "../../src/content/urls.ts";
 import {
   mapStrapiAnnouncement,
@@ -649,4 +650,42 @@ test("published route references request scalar fields without expanded page con
   }, getPublishedRouteManifest);
   assert.equal(requests.length, 6);
   assert.deepEqual(routes, [{ pathname: "/clinics/crest-hill/", kind: "clinic", updatedAt: "2026-04-03T14:20:00.000Z" }]);
+});
+
+test("top navigation keeps editor order and only safe published destinations", async () => {
+  process.env.STRAPI_API_URL = "https://cms.example.test";
+  const result = await withFetch(async (request) => {
+    const url = new URL(request.url);
+    assert.equal(url.pathname, "/api/top-navigation");
+    assert.equal(url.searchParams.get("status"), "published");
+    assert.equal(url.searchParams.get("populate[links][populate][page][fields][0]"), "slug");
+    return Response.json({ data: { documentId: "menu", links: [
+      { label: "Portal", path: "https://example.com/portal" },
+      { label: "Clinical Trials", page: { slug: "clinical-trials", publishedAt: "2026-01-01" } },
+      { label: "Contact", path: "/contact/" },
+      { label: "Draft", page: { slug: "draft-page", publishedAt: null } },
+      { label: "Collision", page: { slug: "providers", publishedAt: "2026-01-01" } },
+      { label: "External credentials", path: "https://patient@example.com/" },
+      { label: "Protocol relative", path: "//example.com/" },
+    ] } });
+  }, () => getTopNavigation("published"));
+  assert.deepEqual(result, [
+    { label: "Portal", href: "https://example.com/portal" },
+    { label: "Clinical Trials", href: "/clinical-trials/" },
+    { label: "Contact", href: "/contact/" },
+  ]);
+});
+
+test("top navigation retains the built-in menu during an unfinished setup", async () => {
+  process.env.STRAPI_API_URL = "https://cms.example.test";
+  for (const [links, expected] of [
+    [[{ label: "Unpublished page", page: null }], undefined],
+    [[], []],
+  ]) {
+    const result = await withFetch(
+      async () => Response.json({ data: { documentId: "menu", links } }),
+      () => getTopNavigation("published"),
+    );
+    assert.deepEqual(result, expected);
+  }
 });

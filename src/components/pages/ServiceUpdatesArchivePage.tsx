@@ -13,10 +13,11 @@ type ServiceUpdatesArchivePageProps = PageContextProps &
 export function ServiceUpdatesArchivePage({
   pathname,
   announcement,
+  navigation,
   ...props
 }: ServiceUpdatesArchivePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <ServiceUpdatesArchiveView {...props} />
     </ReactPage>
   );

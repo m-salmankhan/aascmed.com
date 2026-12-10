@@ -9,9 +9,9 @@ type ConditionPageProps = PageContextProps & ComponentProps<typeof ConditionView
  * @param props Normalized condition record, current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function ConditionPage({ pathname, announcement, ...props }: ConditionPageProps) {
+export function ConditionPage({ pathname, announcement, navigation, ...props }: ConditionPageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <ConditionView {...props} pathname={pathname} />
     </ReactPage>
   );

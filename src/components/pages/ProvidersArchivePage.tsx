@@ -12,10 +12,11 @@ type ProvidersArchivePageProps = PageContextProps & ComponentProps<typeof Provid
 export function ProvidersArchivePage({
   pathname,
   announcement,
+  navigation,
   ...props
 }: ProvidersArchivePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <ProvidersArchiveView {...props} />
     </ReactPage>
   );

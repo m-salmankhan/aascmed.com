@@ -35,7 +35,7 @@ await prepareInlineImages(page, mode, 1200);
   <ServiceUpdatesArchivePage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     heading={page?.heading || 'Service Updates'}
     blocks={page?.text}
     {serviceUpdates}
