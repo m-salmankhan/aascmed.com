@@ -94,15 +94,33 @@ const stylesCarouselFrame = css`
 
 const stylesSlideOverlay = css`
   --tint-fade: linear-gradient(to top right, black 30%, #000b 50%, transparent 78%);
+  --blur-fade: linear-gradient(to top right, black 17%, #0006 39%, transparent 64%);
+
   @container (max-width: 36rem) {
     --tint-fade: linear-gradient(to top, black 42%, #000e 63%, transparent 91%);
+    --blur-fade: linear-gradient(to top, black 20%, #0006 53%, transparent 78%);
   }
 
-  &::after {
+  &::before, &::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
+  }
+
+  &::before {
+    backdrop-filter: blur(10px);
+    mask-image: var(--blur-fade);
+
+    @media (min-width: 64rem) {
+      backdrop-filter: blur(64px) brightness(0.58);
+      mask-image: linear-gradient(to top right, black 40%, #000d 55%, transparent 80%),
+        linear-gradient(to top, black 37%, transparent 68%);
+      mask-composite: intersect;
+    }
+  }
+
+  &::after {
     background: ${thumbnailOverlayGradient};
     mask-image: var(--tint-fade);
 
@@ -123,22 +141,6 @@ const stylesSlideCopy = css`
   z-index: 1;
   color: #fff;
   pointer-events: none;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    backdrop-filter: blur(10px) brightness(0.60);
-    mask-image: linear-gradient(to bottom, transparent, black var(--copy-top-padding));
-
-    @media (min-width: 64rem) {
-      backdrop-filter: blur(64px) brightness(0.49);
-      mask-image: linear-gradient(to bottom, transparent, black var(--copy-top-padding)),
-        linear-gradient(to right, black min(45rem, 76%), transparent min(57rem, 100%));
-      mask-composite: intersect;
-    }
-  }
 
   h2 {
     margin: 0;
@@ -317,7 +319,7 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
   } as React.CSSProperties} role="group" aria-roledescription="carousel" aria-label="Media carousel">
     <div css={[stylesMediaArrows, stylesCarouselFrame]}>
       <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}
-        css={hasCopy && [stylesSlideOverlay, video && css`&::after { bottom: 3rem; }`]}>
+        css={hasCopy && [stylesSlideOverlay, video && css`&::before, &::after { bottom: 3rem; }`]}>
         <PageMedia key={active} media={slide.media} fit="cover" />
         {hasCopy && <div css={stylesSlideCopy}>
           <div>
