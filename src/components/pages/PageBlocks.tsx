@@ -127,7 +127,6 @@ const stylesSlideCopy = css`
   overflow: auto;
   padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem) clamp(1.5rem, 5cqi, 4rem);
   z-index: 1;
-  text-shadow: 0 1px 5px #002513c9;
   color: #fff;
   pointer-events: none;
 
@@ -144,7 +143,6 @@ const stylesSlideCopy = css`
 
   a {
     margin-block-start: 1rem;
-    text-shadow: none;
     background: #fff;
     color: ${colours.darkGreen};
     border: 2px solid transparent;
