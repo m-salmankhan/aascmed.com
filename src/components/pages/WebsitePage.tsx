@@ -102,6 +102,9 @@ const stylesGalleryTrack = css`
     min-width: 0;
     margin: 0;
     scroll-snap-align: start;
+
+    @media (min-width: 48rem) { flex-basis: calc((100% - 1rem) / 2); }
+    @media (min-width: 64rem) { flex-basis: calc((100% - 3rem) / 4); }
   }
 
   figure > div {
@@ -115,7 +118,7 @@ const stylesGalleryTrack = css`
 
 function ImageGallery({ images }: { images: MediaDescriptor[] }) {
   const track = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: false });
+  const [edges, setEdges] = useState({ start: true, end: images.length <= 1 });
 
   function updateEdges() {
     const row = track.current;
@@ -142,21 +145,22 @@ function ImageGallery({ images }: { images: MediaDescriptor[] }) {
 
   if (!images.length) return null;
   const photos = images.map((image, index) => <figure key={index}>
-    <div><Image image={image} fit={images.length > 1 ? "cover" : undefined} /></div>
+    <div><Image image={image} fit="cover" /></div>
     {image.caption && <figcaption>{image.caption}</figcaption>}
   </figure>);
-  if (photos.length === 1) return photos[0];
 
   return <div css={stylesMediaArrows} role="group" aria-label="Image gallery">
     <div ref={track} css={stylesGalleryTrack} onScroll={updateEdges}>
       {photos}
     </div>
-    <button type="button" aria-label="Scroll gallery left" aria-disabled={edges.start} onClick={() => scroll(-1)}>
-      <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-left" />
-    </button>
-    <button type="button" aria-label="Scroll gallery right" aria-disabled={edges.end} onClick={() => scroll(1)}>
-      <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-right" />
-    </button>
+    {!(edges.start && edges.end) && <>
+      <button type="button" aria-label="Scroll gallery left" aria-disabled={edges.start} onClick={() => scroll(-1)}>
+        <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-left" />
+      </button>
+      <button type="button" aria-label="Scroll gallery right" aria-disabled={edges.end} onClick={() => scroll(1)}>
+        <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-right" />
+      </button>
+    </>}
   </div>;
 }
 
