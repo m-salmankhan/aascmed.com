@@ -309,6 +309,9 @@ test(
       await previous.press('Space');
       await interactive.getByText('Image 1 of 3', { exact: true }).waitFor();
       const secondDot = interactive.getByRole('button', { name: 'Show slide 2' });
+      const slideBox = await heroSlide.boundingBox();
+      const dotBox = await secondDot.boundingBox();
+      assert.ok(slideBox && dotBox && dotBox.y >= slideBox.y && dotBox.y + dotBox.height <= slideBox.y + slideBox.height);
       await secondDot.click();
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
       assert.equal(await secondDot.getAttribute('aria-current'), 'true');
