@@ -114,7 +114,9 @@ const stylesSlideOverlay = css`
     background: ${thumbnailOverlayGradient};
     mask-image: var(--tint-fade);
 
-    @media (min-width: 64rem) { opacity: 0.55; }
+    @supports (backdrop-filter: blur(1px)) {
+      @media (min-width: 64rem) { opacity: 0.55; }
+    }
   }
 `;
 
