@@ -57,7 +57,7 @@ function addSitePages(cms) {
       publishedAt: date,
       updatedAt: date,
       content: [
-        { __component: 'generic.heading', text: `${prefix} Clinical Research Program` },
+        { __component: 'generic.rich-text', text: [{ type: 'heading', level: 2, children: [{ type: 'text', text: `${prefix} Clinical Research Program` }] }] },
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },

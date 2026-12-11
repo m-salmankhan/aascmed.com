@@ -3,7 +3,7 @@ import { css } from "@emotion/react";
 import type { MediaDescriptor } from "../../content/models";
 import type { SitePageBlock } from "../../server/content/site-pages";
 import { gridSpacing } from "../../styles/theme";
-import { H1, H2 } from "../headings";
+import { H1 } from "../headings";
 import { Layout } from "../layouts/default";
 import { Container } from "../containers";
 import { Image } from "../media/image";
@@ -72,7 +72,6 @@ function ImageCarousel({ images }: { images: MediaDescriptor[] }) {
 
 function RenderBlock({ block }: { block: WebsitePageBlock }) {
   switch (block.kind) {
-    case "heading": return <H2>{block.text}</H2>;
     case "rich-text": return <StrapiBlocksRenderer content={block.text} minimumHeadingLevel={2} />;
     case "columns": return <div css={stylesColumns}>
       <StrapiBlocksRenderer content={block.left} minimumHeadingLevel={2} />
