@@ -76,6 +76,7 @@ const sanitizeBlocksContent = (content: any[]): BlocksContent => {
 
 interface StrapiBlocksRendererProps {
     content: BlocksContent | readonly any[] | any[] | undefined | null;
+    minimumHeadingLevel?: 1 | 2;
     className?: string;
 }
 
@@ -107,7 +108,7 @@ function buildHeadingIdMap(content: any[]): Map<string, string> {
  * A wrapper around Strapi's BlocksRenderer that sanitizes malformed content
  * (empty paragraphs, list items without children, etc.)
  */
-export const StrapiBlocksRenderer = ({ content, className }: StrapiBlocksRendererProps): React.ReactElement | null => {
+export const StrapiBlocksRenderer = ({ content, className, minimumHeadingLevel = 1 }: StrapiBlocksRendererProps): React.ReactElement | null => {
     if (!content || !Array.isArray(content) || content.length === 0) {
         return null;
     }
@@ -134,7 +135,7 @@ export const StrapiBlocksRenderer = ({ content, className }: StrapiBlocksRendere
             const text = headingTexts[headingIndex] || '';
             const id = headingIdMap.get(text) || '';
             headingIndex++;
-            return <DynamicHeading level={level} id={id}>{children}</DynamicHeading>;
+            return <DynamicHeading level={level === 1 ? minimumHeadingLevel : level} id={id}>{children}</DynamicHeading>;
         },
     };
 

@@ -1,3 +1,4 @@
+import { mapSitePageBlocks, sharedPageBlockPopulate, type SitePageBlock } from "./site-pages.ts";
 // Loads Strapi collection and single records into the shared content view models.
 import type {
   AnnouncementSettings,
@@ -64,6 +65,10 @@ const blogPopulate = {
       "generic.rich-text": { populate: "*" },
     },
   },
+};
+const blogDetailPopulate = {
+  ...blogPopulate,
+  content: { on: { ...blogPopulate.content.on, ...sharedPageBlockPopulate } },
 };
 /** Clinic relations needed by location and contact views. */
 const clinicPopulate = {
@@ -255,7 +260,7 @@ export async function* getReviews(
 export async function getBlogBySlug(
   slug: string,
   mode: ContentMode,
-): Promise<BlogRecord | null> {
+): Promise<(BlogRecord & { blocks: SitePageBlock[] }) | null> {
   if (!slug.trim()) {
     return null;
   }
@@ -263,15 +268,16 @@ export async function getBlogBySlug(
   const entity = await readFirst(client.collection("blogs"), {
     status: mode,
     filters: { slug: { $eq: slug } },
-    populate: blogPopulate,
+    populate: blogDetailPopulate,
     pagination: { page: 1, pageSize: 1 },
   });
   if (!entity) {
     return null;
   }
-  const record = mapStrapiBlog(entity, new URL(client.baseURL).origin);
+  const origin = new URL(client.baseURL).origin;
+  const record = mapStrapiBlog(entity, origin);
   validateRouteRecord(record, "blog", mode);
-  return record;
+  return { ...record, blocks: mapSitePageBlocks(record.content, origin, mode) };
 }
 /** Find one condition by its route slug.
  * @param slug Requested condition slug.

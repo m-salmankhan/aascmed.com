@@ -34,11 +34,14 @@ export function ProviderView({ provider, pathname }: ProviderViewProps) {
 
   return <PrimarySecondaryColumnsLayout>
     <main>
-      <Breadcrumbs path={[["/", "Home"], ["/providers/", "Providers"], [slug, name]]} css={css({ marginTop: "3em", marginBottom: "1em" })} />
+      <Breadcrumbs path={provider.profileType === "Clinical Research"
+        ? [["/", "Home"], [slug, name]]
+        : [["/", "Home"], ["/providers/", "Providers"], [slug, name]]} css={css({ marginTop: "3em", marginBottom: "1em" })} />
       <Article css={css({ h3: { fontSize: "1rem" } })}>
         <Columns>
           <MainCol>
             <H1>{pageHeading}</H1>
+            {provider.role && <p>{provider.role}</p>}
             <ShareButtons pageTitle={pageTitle} path={pathname} />
             <RetirementNotice retired={provider.retirementNotice?.retired === true} noticeBlocks={provider.retirementNotice?.text} />
             {provider.body && <StrapiDynamicZoneRenderer content={provider.body as any[]} />}

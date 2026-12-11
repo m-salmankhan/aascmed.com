@@ -25,6 +25,8 @@ export interface MediaDescriptor {
   src: string;
   /** Alternative text presented to assistive technology. */
   alt: string;
+  /** Optional visible caption from the Media Library. */
+  caption?: string;
   /** Intrinsic image dimensions in pixels. */
   width?: number;
   height?: number;
@@ -79,6 +81,8 @@ export interface ConditionRecord extends ContentRecord {
 
 /** Provider content, including optional credentials, retirement notice, and review. */
 export interface ProviderRecord extends ContentRecord {
+  role?: string;
+  profileType?: "Provider" | "Clinical Research";
   order?: number | null;
   name?: {
     fullName?: string;

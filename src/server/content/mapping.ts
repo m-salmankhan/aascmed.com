@@ -173,6 +173,8 @@ export function mapStrapiMedia(value: unknown, baseUrl?: string): MediaDescripto
     src,
     alt: string(attrs.alternativeText) ?? string(attrs.altText) ?? string(attrs.name) ?? "",
   };
+  const caption = string(attrs.caption)?.trim();
+  if (caption) descriptor.caption = caption;
   const width = number(attrs.width);
   const height = number(attrs.height);
   const mimeType = string(attrs.mime);
@@ -299,6 +301,8 @@ export function mapStrapiProvider(entity: StrapiEntity, mediaBaseUrl?: string): 
   const review = record(source.review);
   const retirement = record(source.retirementNotice);
   const provider: ProviderRecord = {
+    profileType: source.profileType === "Clinical Research" || source.profileType === "Provider" ? source.profileType : undefined,
+    role: string(source.role),
     ...common(source, string(name?.fullName) ?? ""),
     order: number(source.order) ?? null,
     image: mapStrapiMedia(source.image, mediaBaseUrl),
