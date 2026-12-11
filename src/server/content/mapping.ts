@@ -173,6 +173,8 @@ export function mapStrapiMedia(value: unknown, baseUrl?: string): MediaDescripto
     src,
     alt: string(attrs.alternativeText) ?? string(attrs.altText) ?? string(attrs.name) ?? "",
   };
+  const caption = string(attrs.caption)?.trim();
+  if (caption) descriptor.caption = caption;
   const width = number(attrs.width);
   const height = number(attrs.height);
   const mimeType = string(attrs.mime);

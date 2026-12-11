@@ -97,12 +97,17 @@ const stylesGalleryTrack = css`
 
   @media (prefers-reduced-motion: no-preference) { scroll-behavior: smooth; }
 
-  > div {
+  > figure {
     flex: 0 0 clamp(56%, 33rem, 85%);
+    min-width: 0;
+    margin: 0;
+    scroll-snap-align: start;
+  }
+
+  figure > div {
     aspect-ratio: 3 / 2;
     border-radius: 0.75rem;
     overflow: hidden;
-    scroll-snap-align: start;
   }
 
   img { width: 100%; height: 100%; }
@@ -136,11 +141,15 @@ function ImageGallery({ images }: { images: MediaDescriptor[] }) {
   }
 
   if (!images.length) return null;
-  if (images.length === 1) return <Image image={images[0]} />;
+  const photos = images.map((image, index) => <figure key={index}>
+    <div><Image image={image} fit={images.length > 1 ? "cover" : undefined} /></div>
+    {image.caption && <figcaption>{image.caption}</figcaption>}
+  </figure>);
+  if (photos.length === 1) return photos[0];
 
   return <div css={stylesMediaArrows} role="group" aria-label="Image gallery">
     <div ref={track} css={stylesGalleryTrack} onScroll={updateEdges}>
-      {images.map((image, index) => <div key={index}><Image image={image} fit="cover" /></div>)}
+      {photos}
     </div>
     <button type="button" aria-label="Scroll gallery left" aria-disabled={edges.start} onClick={() => scroll(-1)}>
       <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-left" />
