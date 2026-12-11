@@ -2,11 +2,9 @@
 import { WebsitePage } from '../components/pages/WebsitePage';
 import SitePage from '../layouts/SitePage.astro';
 import { getSitePage } from '../server/content/site-pages';
-import { prepareInlineImages } from '../server/content/inline-images';
-import { getResponsiveMediaDescriptor } from '../server/content/astro-media';
 import { getPageSettings, pageContentMode } from '../server/pages/common';
+import { preparePageBlocks } from '../server/pages/page-blocks';
 import { contentPaths } from '../server/pages/content';
-import { getProviderSummary } from '../server/pages/provider-summary';
 
 export async function getStaticPaths() {
   return contentPaths('site-page', '/');
@@ -16,24 +14,7 @@ const mode = pageContentMode();
 const page = await getSitePage(Astro.params.slug || '', mode);
 if (!page) return Astro.rewrite('/404');
 const settings = await getPageSettings(mode);
-const blocks = await Promise.all(page.blocks.map(async (block) => {
-  switch (block.kind) {
-    case 'team-profiles':
-      return { ...block, people: await Promise.all(block.people.map(getProviderSummary)) };
-    case 'image':
-      return { ...block, image: await getResponsiveMediaDescriptor(block.image, { width: 1200 }) };
-    case 'gallery':
-    case 'carousel':
-      return {
-        ...block,
-        images: await Promise.all(block.images.map((image) =>
-          getResponsiveMediaDescriptor(image, { width: block.kind === 'gallery' ? 600 : 1200 }))),
-      };
-    default:
-      await prepareInlineImages(block, mode, 1200);
-      return block;
-  }
-}));
+const blocks = await preparePageBlocks(page.blocks, mode);
 ---
 
 <SitePage

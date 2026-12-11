@@ -1,37 +1,43 @@
 // Reads website pages and navigation using the same content client as the fixed pages.
 import type { JsonValue, MediaDescriptor, ProviderRecord } from "../../content/models.ts";
-import { sitePagePath } from "../../content/urls.ts";
+import { safeContentHref, sitePagePath } from "../../content/urls.ts";
 import { mapStrapiMedia, mapStrapiProvider } from "./mapping.ts";
 import {
   createClient, isUnavailableContentType, readFirst,
   type ContentMode, type StrapiEntity,
 } from "./strapi.ts";
 
+export interface CarouselSlide {
+  media: MediaDescriptor;
+  title?: string;
+  text?: string;
+  link?: { label: string; href: string };
+}
+
 export type SitePageBlock =
   | { kind: "rich-text"; text: JsonValue[] }
   | { kind: "columns"; left: JsonValue[]; right: JsonValue[] }
   | { kind: "image"; image: MediaDescriptor; caption?: string }
-  | { kind: "gallery" | "carousel"; images: MediaDescriptor[] }
+  | { kind: "gallery"; images: MediaDescriptor[] }
+  | { kind: "carousel"; slides: CarouselSlide[] }
+  | { kind: "contact-booking-cta" }
   | { kind: "team-profiles"; people: ProviderRecord[] };
 
-const pagePopulate = {
-  content: {
-    on: {
-      "generic.rich-text": { populate: "*" },
-      "generic.columns": { populate: "*" },
-      "generic.image": { populate: { image: true } },
-      "generic.gallery": { populate: { images: true } },
-      "generic.carousel": { populate: { images: true } },
-      "generic.team-profiles": {
+export const sharedPageBlockPopulate = {
+  "generic.rich-text": { populate: "*" },
+  "generic.columns": { populate: "*" },
+  "generic.image": { populate: { image: true } },
+  "generic.gallery": { populate: { images: true } },
+  "generic.carousel": { populate: { images: true, slides: { populate: { media: true } } } },
+  "generic.contact-booking-cta": { populate: "*" },
+  "generic.team-profiles": {
+    populate: {
+      people: {
         populate: {
-          people: {
-            populate: {
-              name: true,
-              image: true,
-              retirementNotice: true,
-              body: { on: { "generic.rich-text": { populate: "*" } } },
-            },
-          },
+          name: true,
+          image: true,
+          retirementNotice: true,
+          body: { on: { "generic.rich-text": { populate: "*" } } },
         },
       },
     },
@@ -49,7 +55,9 @@ function textBlocks(input: unknown): JsonValue[] {
 }
 
 function mapBlock(block: Record<string, unknown>, origin: string, mode: ContentMode): SitePageBlock | undefined {
-  switch (block.__component) {
+  switch (block.__component ?? block.strapi_component) {
+    case "generic.contact-booking-cta":
+      return { kind: "contact-booking-cta" };
     case "generic.rich-text":
       return { kind: "rich-text", text: textBlocks(block.text) };
     case "generic.columns":
@@ -59,11 +67,31 @@ function mapBlock(block: Record<string, unknown>, origin: string, mode: ContentM
       return image && { kind: "image", image, caption: typeof block.caption === "string" ? block.caption : undefined };
     }
     case "generic.gallery":
-    case "generic.carousel":
       return {
-        kind: block.__component === "generic.gallery" ? "gallery" : "carousel",
+        kind: "gallery",
         images: objects(block.images).map((image) => mapStrapiMedia(image, origin)).filter((image) => image != null),
       };
+    case "generic.carousel": {
+      const slides = objects(block.slides).flatMap((slide): CarouselSlide[] => {
+        const media = mapStrapiMedia(slide.media, origin);
+        if (!media) return [];
+        const href = safeContentHref(slide.linkAddress);
+        const label = typeof slide.linkLabel === "string" ? slide.linkLabel.trim() : "";
+        return [{
+          media,
+          title: typeof slide.title === "string" ? slide.title.trim() : undefined,
+          text: typeof slide.text === "string" ? slide.text.trim() : undefined,
+          link: href && label ? { href, label } : undefined,
+        }];
+      });
+      return {
+        kind: "carousel",
+        slides: slides.length ? slides : objects(block.images).flatMap((asset) => {
+          const media = mapStrapiMedia(asset, origin);
+          return media ? [{ media }] : [];
+        }),
+      };
+    }
     case "generic.team-profiles":
       return {
         kind: "team-profiles",
@@ -75,13 +103,17 @@ function mapBlock(block: Record<string, unknown>, origin: string, mode: ContentM
   }
 }
 
+export function mapSitePageBlocks(content: unknown, origin: string, mode: ContentMode) {
+  return objects(content).map((block) => mapBlock(block, origin, mode)).filter((block) => block != null);
+}
+
 export async function getSitePage(slug: string, mode: ContentMode) {
   if (!sitePagePath(slug)) return null;
   const client = createClient(mode);
   const item = await readFirst(client.collection("site-pages"), {
     status: mode,
     filters: { slug: { $eq: slug } },
-    populate: pagePopulate,
+    populate: { content: { on: sharedPageBlockPopulate } },
   }).catch((error: unknown) => {
     if (isUnavailableContentType(error)) return null;
     throw error;
@@ -91,8 +123,6 @@ export async function getSitePage(slug: string, mode: ContentMode) {
   return {
     title: item.title,
     description: typeof item.metaDescription === "string" ? item.metaDescription : "",
-    blocks: objects(item.content)
-      .map((block) => mapBlock(block, origin, mode))
-      .filter((block) => block != null),
+    blocks: mapSitePageBlocks(item.content, origin, mode),
   };
 }

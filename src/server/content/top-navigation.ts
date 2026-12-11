@@ -1,14 +1,6 @@
 import type { NavigationItem } from "../../components/header/navigation-config.mts";
-import { sitePagePath } from "../../content/urls.ts";
+import { safeContentHref, sitePagePath } from "../../content/urls.ts";
 import { createClient, isUnavailableContentType, readSingle, type ContentMode } from "./strapi.ts";
-
-function safeNavigationHref(input: unknown): string | undefined {
-  if (typeof input !== "string" || /[\s\u0000-\u001f\u007f\\]/.test(input)) return;
-  if (/^\/(?!\/)/.test(input)) return input;
-  if (!input.startsWith("https://")) return;
-  const url = URL.parse(input);
-  if (url && !url.username && !url.password) return url.href;
-}
 
 export async function getTopNavigation(mode: ContentMode): Promise<NavigationItem[] | undefined> {
   const client = createClient(mode);
@@ -31,7 +23,7 @@ export async function getTopNavigation(mode: ContentMode): Promise<NavigationIte
         ? [{ label: label.trim(), href }]
         : [];
     }
-    const href = safeNavigationHref(path);
+    const href = safeContentHref(path);
     return href ? [{ label: label.trim(), href }] : [];
   });
   return items.length || links.length === 0 ? items : undefined;

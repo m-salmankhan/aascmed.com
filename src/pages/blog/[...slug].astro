@@ -1,7 +1,7 @@
 ---
 // Renders a blog article from a static path or a request-time preview lookup.
 import { BlogPage } from '../../components/pages/BlogPage';
-import { prepareInlineImages } from '../../server/content/inline-images';
+import { preparePageBlocks } from '../../server/pages/page-blocks';
 import SitePage from '../../layouts/SitePage.astro';
 import { getBlogBySlug } from '../../server/content/loaders';
 import { getPageSettings, pageContentMode } from '../../server/pages/common';
@@ -15,8 +15,9 @@ export async function getStaticPaths() {
   return contentPaths('blog', '/blog/');
 }
 const mode = pageContentMode();
-const blog = await getBlogBySlug(Astro.params.slug || '', mode);
-if (!blog) return Astro.rewrite('/404');
+const result = await getBlogBySlug(Astro.params.slug || '', mode);
+if (!result) return Astro.rewrite('/404');
+const { blocks: contentBlocks, ...blog } = result;
 const settings = await getPageSettings(mode);
 const originalThumbnail = blog.thumbnail;
 if (blog.thumbnail) {
@@ -32,7 +33,7 @@ const socialImagePath =
         backgroundImage: originalThumbnail?.src,
       })
     : undefined;
-await prepareInlineImages(blog, mode, 1200);
+const blocks = await preparePageBlocks(contentBlocks, mode);
 ---
 
 <SitePage
@@ -45,5 +46,5 @@ await prepareInlineImages(blog, mode, 1200);
   articleSection="blog"
   {socialImagePath}
 >
-  <BlogPage client:load pathname={Astro.url.pathname} announcement={settings.announcement} navigation={settings.navigation} {blog} />
+  <BlogPage client:load pathname={Astro.url.pathname} announcement={settings.announcement} navigation={settings.navigation} {blog} {blocks} />
 </SitePage>
