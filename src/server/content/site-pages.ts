@@ -16,6 +16,7 @@ export interface CarouselSlide {
 
 export type SitePageBlock =
   | { kind: "rich-text"; text: JsonValue[] }
+  | { kind: "section-header"; title: string; text: JsonValue[] }
   | { kind: "columns"; left: JsonValue[]; right: JsonValue[] }
   | { kind: "image"; image: MediaDescriptor; caption?: string }
   | { kind: "gallery"; images: MediaDescriptor[] }
@@ -25,6 +26,7 @@ export type SitePageBlock =
 
 export const sharedPageBlockPopulate = {
   "generic.rich-text": { populate: "*" },
+  "generic.section-header": { populate: "*" },
   "generic.columns": { populate: "*" },
   "generic.image": { populate: { image: true } },
   "generic.gallery": { populate: { images: true } },
@@ -60,6 +62,10 @@ function mapBlock(block: Record<string, unknown>, origin: string, mode: ContentM
       return { kind: "contact-booking-cta" };
     case "generic.rich-text":
       return { kind: "rich-text", text: textBlocks(block.text) };
+    case "generic.section-header": {
+      const title = typeof block.title === "string" ? block.title.trim() : "";
+      return title ? { kind: "section-header", title, text: textBlocks(block.text) } : undefined;
+    }
     case "generic.columns":
       return { kind: "columns", left: textBlocks(block.left), right: textBlocks(block.right) };
     case "generic.image": {
