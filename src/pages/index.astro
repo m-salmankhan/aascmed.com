@@ -32,7 +32,7 @@ await prepareInlineImages(props, mode, 600);
   <HomePage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     {...props}
   />
 </SitePage>

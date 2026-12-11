@@ -1,5 +1,6 @@
 // Loads shared page settings and chooses the server-controlled publication state.
 import { getAnnouncement, getTrackingInfo } from '../content/loaders';
+import { getTopNavigation } from '../content/top-navigation';
 import { prepareInlineImages } from '../content/inline-images';
 import type { ContentMode } from '../content/strapi';
 
@@ -18,10 +19,11 @@ export function pageContentMode(): ContentMode {
  * @returns Serializable settings consumed by the shared page and document.
  */
 export async function getPageSettings(mode: ContentMode) {
-  const [announcement, trackingSettings] = await Promise.all([
+  const [announcement, trackingSettings, navigation] = await Promise.all([
     getAnnouncement(mode),
     getTrackingInfo(mode),
+    getTopNavigation(mode),
   ]);
   await prepareInlineImages(announcement, mode, 1200);
-  return { announcement, trackingSettings };
+  return { announcement, trackingSettings, navigation };
 }

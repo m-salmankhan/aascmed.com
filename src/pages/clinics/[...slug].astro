@@ -48,7 +48,7 @@ await prepareInlineImages(clinic, mode, 1200);
   <ClinicPage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     {clinic}
   />
 </SitePage>

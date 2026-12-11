@@ -37,8 +37,20 @@ function addSitePages(cms) {
   const text = (copy) => [{ type: 'paragraph', children: [{ type: 'text', text: copy }] }];
   for (const [state, prefix] of [[cms.published, 'PUBLISHED'], [cms.draft, draftMarker]]) {
     const blockImage = { ...state.providers[0].image, alternativeText: 'Program photo' };
-    const galleryPhoto = { ...blockImage, alternativeText: 'Gallery photo' };
+    const galleryPhoto = { ...blockImage, alternativeText: 'Gallery photo', caption: 'The consultation room' };
     const secondPhoto = { ...blockImage, alternativeText: 'Second carousel photo' };
+    const clip = { url: '/uploads/example-study.webm', mime: 'video/webm', alternativeText: 'Example study video' };
+    const carousel = { __component: 'generic.carousel', slides: [
+      { media: blockImage, title: 'What a visit looks like', text: 'Learn about the study.', linkLabel: 'Ask a question', linkAddress: '/contact/' },
+      { media: secondPhoto, linkLabel: 'Unsafe link', linkAddress: '//other.example/' },
+      { media: clip, title: 'About the research setting' },
+    ] };
+    const gallery = { __component: 'generic.gallery', images: [
+      galleryPhoto, { ...blockImage, caption: 'Laboratory equipment' }, blockImage,
+      { ...secondPhoto, alternativeText: 'Study setting' }, clip,
+    ] };
+    state.blogs[0].content.push(gallery, carousel);
+
     const person = {
       ...state.providers[0],
       documentId: 'research-profile',
@@ -61,14 +73,27 @@ function addSitePages(cms) {
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
-        { __component: 'generic.gallery', images: [galleryPhoto] },
-        { __component: 'generic.carousel', images: [blockImage, secondPhoto] },
+        { __component: 'generic.section-header', title: 'About the study', text: text('An introduction to the study.') },
+        gallery,
+        carousel,
         { __component: 'generic.team-profiles', people: [
           person,
           { ...person, documentId: 'unpublished-person', publishedAt: null, name: { fullName: `${draftMarker} Researcher` } },
         ] },
       ],
     }];
+    state['top-navigation'] = {
+      documentId: 'top-navigation',
+      links: [
+        { label: 'Patient Education', path: '/conditions/' },
+        ...['Information for New Patients and Their Families', 'Our Team', 'Practice Locations', 'Patient Portal'].map(
+          (label, index) => ({ label, path: `/example-link-${index}/` }),
+        ),
+        { label: 'Clinical Trials', page: state['site-pages'][0] },
+        { label: 'Contact', path: '/contact/' },
+        { label: `${draftMarker} Item`, page: { slug: 'draft-new', publishedAt: null } },
+      ],
+    };
   }
 }
 
@@ -190,6 +215,11 @@ test(
         env,
       );
       await ready(staticServer, staticOrigin);
+      for (const pathname of ['/', '/providers/']) {
+        const html = await (await fetch(`${staticOrigin}${pathname}`)).text();
+        assert.ok(!html.includes('Example Researcher'), 'research profiles stay out of provider listings');
+        assert.ok(html.includes('Example Doctor'), 'existing provider entries without a profile type stay visible');
+      }
       for (const [pathname, marker] of routes) {
         const response = await page.goto(`${staticOrigin}${pathname}`, {
           waitUntil: 'domcontentloaded',
@@ -241,7 +271,7 @@ test(
       await page.goto(`${staticOrigin}/clinical-trials/`);
       const clinicalPage = page.getByRole('main');
       assert.deepEqual(await clinicalPage.getByRole('heading').allTextContents(), [
-        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'PUBLISHED Example Researcher ',
+        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'About the study', 'What a visit looks like', 'PUBLISHED Example Researcher ',
       ]);
       assert.equal(await clinicalPage.getByText('Director of Clinical Research').count(), 1);
       assert.equal(await clinicalPage.getByText('MPH', { exact: true }).count(), 1);
@@ -249,6 +279,10 @@ test(
       assert.equal(await clinicalPage.getByRole('img', { name: 'Gallery photo' }).count(), 1);
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
+        const sectionWidth = await clinicalPage.getByRole('heading', { name: 'About the study' }).evaluate(heading =>
+          heading.parentElement.getBoundingClientRect().width /
+          heading.parentElement.parentElement.getBoundingClientRect().width);
+        assert.ok(Math.abs(sectionWidth - (width === 390 ? 1 : 2 / 3)) < 0.01);
         const [left, right] = await Promise.all([
           clinicalPage.getByText('Our focus', { exact: true }).boundingBox(),
           clinicalPage.getByText('What to expect', { exact: true }).boundingBox(),
@@ -263,12 +297,71 @@ test(
       const previous = interactive.getByRole('button', { name: 'Previous slide' });
       const next = interactive.getByRole('button', { name: 'Next slide' });
       assert.ok(await previous.isDisabled());
+      const renderedCarousel = interactive.getByRole('group', { name: 'Media carousel' });
+      const heroSlide = renderedCarousel.locator('[aria-roledescription="slide"]');
+      assert.equal(await heroSlide.getByRole('link', { name: 'Ask a question' }).getAttribute('href'), '/contact/');
+      const image = heroSlide.locator('img');
+      assert.equal(await image.evaluate(el => getComputedStyle(el).objectFit), 'cover');
+      const frameRatio = () => renderedCarousel.locator('[aria-roledescription="slide"]').evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.width / box.height;
+      });
+      assert.ok(Math.abs((await frameRatio()) - 2) < 0.01);
       await next.focus();
       await next.press('Enter');
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
-      assert.ok(await next.isDisabled());
+      assert.equal(await renderedCarousel.getByRole('link', { name: 'Unsafe link' }).count(), 0);
       await previous.press('Space');
-      await interactive.getByText('Image 1 of 2', { exact: true }).waitFor();
+      await interactive.getByText('Image 1 of 3', { exact: true }).waitFor();
+      const secondDot = interactive.getByRole('button', { name: 'Show slide 2' });
+      const dots = renderedCarousel.getByRole('group', { name: 'Choose a slide' });
+      const slideBox = await heroSlide.boundingBox();
+      const dotBox = await dots.boundingBox();
+      assert.ok(slideBox && dotBox);
+      const dotGap = slideBox.y + slideBox.height - dotBox.y - dotBox.height;
+      const oneEm = await dots.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      assert.ok(Math.abs(dotGap - oneEm) < 1, 'dots sit one em above the slide edge');
+      assert.equal(await next.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+      await secondDot.click();
+      await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
+      assert.equal(await secondDot.getAttribute('aria-current'), 'true');
+      await renderedCarousel.getByRole('button', { name: 'Show slide 3' }).click();
+      const carouselVideo = renderedCarousel.locator('video[controls]');
+      assert.equal(await carouselVideo.count(), 1);
+      assert.ok(await carouselVideo.evaluate(video => video.paused));
+      assert.ok(Math.abs((await frameRatio()) - 2) < 0.01);
+      await interactive.setViewportSize({ width: 1920, height: 1080 });
+      const gallery = interactive.getByRole('group', { name: 'Image gallery' });
+      assert.equal(await gallery.locator('figure').evaluateAll((figures) => {
+        const { right } = figures[0].parentElement.getBoundingClientRect();
+        return figures.filter((figure) => figure.getBoundingClientRect().right <= right + 1).length;
+      }), 4);
+      assert.deepEqual(await gallery.locator('figcaption').allTextContents(), ['The consultation room', 'Laboratory equipment']);
+      assert.equal(await gallery.locator('video[controls]').count(), 1);
+      const galleryLeft = gallery.getByRole('button', { name: 'Scroll gallery left' });
+      const galleryRight = gallery.getByRole('button', { name: 'Scroll gallery right' });
+      assert.ok(await galleryLeft.isDisabled());
+      await galleryRight.click();
+      await gallery.locator('button[aria-label="Scroll gallery right"][aria-disabled="true"]').waitFor();
+      await galleryLeft.click();
+      await gallery.locator('button[aria-label="Scroll gallery left"][aria-disabled="true"]').waitFor();
+      await interactive.setViewportSize({ width: 1280, height: 900 });
+      const desktop = interactive.getByRole('navigation', { name: 'Main navigation' }).locator('.desktop-links');
+      assert.equal(await desktop.getByRole('link', { name: 'Clinical Trials' }).getAttribute('aria-current'), 'page');
+      assert.deepEqual((await desktop.getByRole('link').allTextContents()).slice(-2), ['Clinical Trials', 'Contact']);
+      assert.equal(await interactive.locator('body').evaluate((body) => body.scrollWidth), 1280);
+      await interactive.setViewportSize({ width: 390, height: 844 });
+      assert.ok(Math.abs((await frameRatio()) - 0.8) < 0.01);
+      await interactive.locator('summary').click();
+      const mobile = interactive.getByRole('dialog', { name: 'Mobile menu' });
+      await mobile.waitFor();
+      assert.deepEqual((await mobile.getByRole('link').allTextContents()).slice(-2), ['Clinical Trials', 'Contact']);
+      assert.equal(await mobile.getByRole('link', { name: 'Clinical Trials' }).getAttribute('href'), '/clinical-trials/');
+      await interactive.keyboard.press('Escape');
+      await mobile.waitFor({ state: 'hidden' });
+      await interactive.goto(`${staticOrigin}/blog/article-1/`);
+      await interactive.getByRole('group', { name: 'Image gallery' }).waitFor();
+      await interactive.getByRole('group', { name: 'Media carousel' }).getByRole('link', { name: 'Ask a question' }).waitFor();
       await interactive.close();
       await stop(staticServer);
       staticServer = undefined;

@@ -25,5 +25,5 @@ const blocks = await preparePageBlocks(page.blocks, mode);
   useTracking
 >
   <WebsitePage client:load title={page.title} {blocks} pathname={Astro.url.pathname}
-    announcement={settings.announcement} />
+    announcement={settings.announcement} navigation={settings.navigation} />
 </SitePage>

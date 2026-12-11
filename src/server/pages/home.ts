@@ -179,7 +179,7 @@ export async function getHomePageData(mode: ContentMode) {
   }
   const providers: HomeProps['providers']['items'] = [];
   for await (const provider of getProviders(mode)) {
-    if (provider.retirementNotice?.retired) {
+    if (provider.profileType === 'Clinical Research' || provider.retirementNotice?.retired) {
       continue;
     }
     const slug = providerPath(provider.slug);

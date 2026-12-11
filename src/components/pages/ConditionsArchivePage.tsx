@@ -12,10 +12,11 @@ type ConditionsArchivePageProps = PageContextProps & ComponentProps<typeof Condi
 export function ConditionsArchivePage({
   pathname,
   announcement,
+  navigation,
   ...props
 }: ConditionsArchivePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <ConditionsArchiveView {...props} />
     </ReactPage>
   );

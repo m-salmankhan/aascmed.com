@@ -1,10 +1,12 @@
 import React, { createContext, ReactNode, useContext } from "react";
+import type { NavigationItem } from "../components/header/navigation-config.mts";
 import type { SiteSettings } from "../content/models";
 
 /** Framework-neutral site metadata needed by shared site components. */
 export interface SiteData {
   /** Public title, URL, and optional social/media metadata. */
   siteSettings: SiteSettings;
+  navigation?: readonly NavigationItem[];
 }
 
 const defaultSiteData: SiteData = {

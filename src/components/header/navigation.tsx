@@ -6,12 +6,13 @@ import { HorizontalLogo, StackedLogo } from "../logo";
 import { FaIcons, IconStyles } from "../font-awesome";
 import { bounceTransition, colours } from "../../styles/theme";
 import { useAnimatedNavigation } from "./use-animated-navigation";
+import { useSiteData } from "../../data/site-data";
 import { useSiteMetadata } from "../../hooks/useSiteMetadata";
-import { navigationItems, navigationSizing, navigationToggle } from "./navigation-config.mts";
+import { navigationItems, navigationSizing, navigationToggle, type NavigationItem } from "./navigation-config.mts";
 import { navigationRowWidthRem, navigationRightWidthRem, navigationItemWidthsRem, navigationToggleWidthRem } from "./generated-navigation-metrics.mts";
 
-function NavigationLinks({ measured = false }: { measured?: boolean }) {
-  return <>{navigationItems.map(({ href, label }, index) => <li key={href} style={measured ? { width: `${navigationItemWidthsRem[index]}rem` } : undefined}>
+function NavigationLinks({ items, measured = false }: { items: readonly NavigationItem[]; measured?: boolean }) {
+  return <>{items.map(({ href, label }, index) => <li key={`${href}:${index}`} style={measured ? { width: `${navigationItemWidthsRem[index]}rem` } : undefined}>
     {href.startsWith("https://")
       ? <a href={href} target="_BLANK" rel="noreferrer">{label}</a>
       : <SiteLink href={href} activeClassName="active">{label}</SiteLink>}
@@ -220,6 +221,8 @@ const stylesNavigation = css`
     .mobile-menu { display: none; }
   }
 
+  &[data-managed] .desktop-links { width: max-content; }
+
   /* Keep spare space between the tight logo and menu wrappers. When the row
      cannot fit, their auto margins center each wrapper on its own flex line. */
   @container (min-width: ${navigationRightWidthRem}rem) {
@@ -241,13 +244,16 @@ interface NavigationProps {
  */
 export function Navigation({ frontPage, className }: NavigationProps) {
   const { title } = useSiteMetadata();
+  const { navigation } = useSiteData();
+  const items = navigation ?? navigationItems;
+  const hasMenu = items.length > 0;
   const navRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const desktopRef = useRef<HTMLUListElement>(null);
 
   useAnimatedNavigation(navRef, detailsRef, desktopRef);
 
-  return <div css={stylesNavigation} className={className}>
+  return <div css={stylesNavigation} className={className} data-managed={navigation ? "" : undefined}>
     <a css={stylesSkipToMain} href="#main">Skip to main content</a>
     <nav ref={navRef} aria-label="Main navigation">
       <div className="brand"><SiteLink href="/">
@@ -255,7 +261,8 @@ export function Navigation({ frontPage, className }: NavigationProps) {
         <StackedLogo className="stacked" />
         {frontPage ? <h1 css={stylesScreenReaderText}>{title}</h1> : <span css={stylesScreenReaderText}>{title}</span>}
       </SiteLink></div>
-      <ul ref={desktopRef} className="desktop-links"><NavigationLinks measured /></ul>
+      {hasMenu && <>
+      <ul ref={desktopRef} className="desktop-links"><NavigationLinks items={items} measured={!navigation} /></ul>
       <details ref={detailsRef} className="mobile-menu" suppressHydrationWarning>
         <summary><FaIcons iconStyle={IconStyles.SOLID} icon="bars" />{navigationToggle.label}</summary>
         <dialog open className="mobile-menu-content" aria-label="Mobile menu">
@@ -264,10 +271,11 @@ export function Navigation({ frontPage, className }: NavigationProps) {
               <HorizontalLogo aria-hidden="true" />
               <button type="button" aria-label="Close menu"><FaIcons iconStyle={IconStyles.SOLID} icon="xmark" /></button>
             </div>
-            <ul><NavigationLinks /></ul>
+            <ul><NavigationLinks items={items} /></ul>
           </div>
         </dialog>
       </details>
+      </>}
     </nav>
   </div>;
 }

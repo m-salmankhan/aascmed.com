@@ -9,9 +9,9 @@ type ClinicsArchivePageProps = PageContextProps & ComponentProps<typeof ClinicsA
  * @param props Archive copy and clinic summaries, current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function ClinicsArchivePage({ pathname, announcement, ...props }: ClinicsArchivePageProps) {
+export function ClinicsArchivePage({ pathname, announcement, navigation, ...props }: ClinicsArchivePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <ClinicsArchiveView {...props} />
     </ReactPage>
   );

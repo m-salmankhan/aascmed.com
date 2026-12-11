@@ -9,9 +9,9 @@ type BlogArchivePageProps = PageContextProps & ComponentProps<typeof BlogArchive
  * @param props Archive copy and blog summaries, current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function BlogArchivePage({ pathname, announcement, ...props }: BlogArchivePageProps) {
+export function BlogArchivePage({ pathname, announcement, navigation, ...props }: BlogArchivePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <BlogArchiveView {...props} />
     </ReactPage>
   );

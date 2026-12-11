@@ -46,5 +46,5 @@ const blocks = await preparePageBlocks(contentBlocks, mode);
   articleSection="blog"
   {socialImagePath}
 >
-  <BlogPage client:load pathname={Astro.url.pathname} announcement={settings.announcement} {blog} {blocks} />
+  <BlogPage client:load pathname={Astro.url.pathname} announcement={settings.announcement} navigation={settings.navigation} {blog} {blocks} />
 </SitePage>

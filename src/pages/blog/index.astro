@@ -41,7 +41,7 @@ await prepareInlineImages(page, mode, 1200);
   <BlogArchivePage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     heading={page?.heading || 'Blog'}
     blocks={page?.text}
     {blogs}

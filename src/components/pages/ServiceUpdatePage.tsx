@@ -9,9 +9,9 @@ type ServiceUpdatePageProps = PageContextProps & ComponentProps<typeof ServiceUp
  * @param props Normalized service update, current pathname and optional announcement.
  * @returns One React tree for server rendering and browser hydration.
  */
-export function ServiceUpdatePage({ pathname, announcement, ...props }: ServiceUpdatePageProps) {
+export function ServiceUpdatePage({ pathname, announcement, navigation, ...props }: ServiceUpdatePageProps) {
   return (
-    <ReactPage pathname={pathname} announcement={announcement}>
+    <ReactPage pathname={pathname} announcement={announcement} navigation={navigation}>
       <ServiceUpdateView {...props} pathname={pathname} />
     </ReactPage>
   );

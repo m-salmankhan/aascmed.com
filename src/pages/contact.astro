@@ -37,7 +37,7 @@ await prepareInlineImages(page, mode, 1200);
   <ContactPage
     client:load
     pathname={Astro.url.pathname}
-    announcement={settings.announcement}
+    announcement={settings.announcement} navigation={settings.navigation}
     heading={page?.heading || 'Contact Us'}
     blocks={page?.text}
     {practices}
