@@ -256,7 +256,7 @@ function ImageGallery({ images }: { images: MediaDescriptor[] }) {
 const stylesCarouselDots = css`
   position: absolute;
   z-index: 2;
-  inset-block-end: calc(var(--video-controls) + 1rem);
+  inset-block-end: calc(var(--video-controls) + 16px);
   inset-inline-start: 50%;
   transform: translateX(-50%);
   display: flex;
