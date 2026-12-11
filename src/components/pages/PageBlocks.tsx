@@ -89,7 +89,7 @@ const stylesSlideOverlay = css`
   --blur-fade: linear-gradient(to top right, black 17%, #0006 39%, transparent 64%);
 
   @container (max-width: 36rem) {
-    --tint-fade: linear-gradient(to top, black 36%, #000d 58%, transparent 91%);
+    --tint-fade: linear-gradient(to top, black 42%, #000e 63%, transparent 91%);
     --blur-fade: linear-gradient(to top, black 20%, #0006 53%, transparent 78%);
   }
 
