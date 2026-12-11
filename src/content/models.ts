@@ -25,6 +25,8 @@ export interface MediaDescriptor {
   src: string;
   /** Alternative text presented to assistive technology. */
   alt: string;
+  /** Optional visible caption from the Media Library. */
+  caption?: string;
   /** Intrinsic image dimensions in pixels. */
   width?: number;
   height?: number;
