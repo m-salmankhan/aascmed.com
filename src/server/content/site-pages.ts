@@ -8,7 +8,6 @@ import {
 } from "./strapi.ts";
 
 export type SitePageBlock =
-  | { kind: "heading"; text: string }
   | { kind: "rich-text"; text: JsonValue[] }
   | { kind: "columns"; left: JsonValue[]; right: JsonValue[] }
   | { kind: "image"; image: MediaDescriptor; caption?: string }
@@ -18,7 +17,6 @@ export type SitePageBlock =
 const pagePopulate = {
   content: {
     on: {
-      "generic.heading": { populate: "*" },
       "generic.rich-text": { populate: "*" },
       "generic.columns": { populate: "*" },
       "generic.image": { populate: { image: true } },
@@ -52,8 +50,6 @@ function textBlocks(input: unknown): JsonValue[] {
 
 function mapBlock(block: Record<string, unknown>, origin: string, mode: ContentMode): SitePageBlock | undefined {
   switch (block.__component) {
-    case "generic.heading":
-      return typeof block.text === "string" && block.text.trim() ? { kind: "heading", text: block.text } : undefined;
     case "generic.rich-text":
       return { kind: "rich-text", text: textBlocks(block.text) };
     case "generic.columns":
