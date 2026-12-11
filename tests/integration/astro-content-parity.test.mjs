@@ -61,7 +61,7 @@ function addSitePages(cms) {
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
-        { __component: 'generic.gallery', images: [galleryPhoto, { ...blockImage, caption: 'Laboratory equipment' }] },
+        { __component: 'generic.gallery', images: [galleryPhoto, { ...blockImage, caption: 'Laboratory equipment' }, blockImage, { ...secondPhoto, alternativeText: 'Study setting' }, blockImage] },
         { __component: 'generic.carousel', images: [blockImage, secondPhoto] },
         { __component: 'generic.team-profiles', people: [
           person,
@@ -290,7 +290,12 @@ test(
       await secondDot.click();
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
       assert.equal(await secondDot.getAttribute('aria-current'), 'true');
+      await interactive.setViewportSize({ width: 1920, height: 1080 });
       const gallery = interactive.getByRole('group', { name: 'Image gallery' });
+      assert.equal(await gallery.locator('figure').evaluateAll((figures) => {
+        const { right } = figures[0].parentElement.getBoundingClientRect();
+        return figures.filter((figure) => figure.getBoundingClientRect().right <= right + 1).length;
+      }), 4);
       assert.deepEqual(await gallery.locator('figcaption').allTextContents(), ['The consultation room', 'Laboratory equipment']);
       const galleryLeft = gallery.getByRole('button', { name: 'Scroll gallery left' });
       const galleryRight = gallery.getByRole('button', { name: 'Scroll gallery right' });
