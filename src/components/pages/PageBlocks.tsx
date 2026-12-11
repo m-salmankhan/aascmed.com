@@ -10,7 +10,7 @@ import { ProviderProfileList, type ProviderViewItem } from "../providers/profile
 import { FaIcons, IconStyles } from "../font-awesome";
 
 import { ContactBanner } from "../posts/shortcode-components";
-import { stylesButton, stylesBtnSecondary } from "../buttons";
+import { stylesButton } from "../buttons";
 
 export type PreparedPageBlock = Exclude<SitePageBlock, { kind: "team-profiles" }> |
   { kind: "team-profiles"; people: ProviderViewItem[] };
@@ -59,25 +59,64 @@ const stylesMediaArrows = css`
 
 const stylesCarouselFrame = css`
   aspect-ratio: 3 / 2;
-  width: min(100%, 57rem);
-  margin-inline: auto;
-  @media (min-width: 48rem) {
-    width: min(calc(100% - 7rem), 57rem);
-    button:first-of-type { inset-inline-start: -3.5rem; }
-    button:last-of-type { inset-inline-end: -3.5rem; }
+
+  @container (max-width: 36rem) { aspect-ratio: 4 / 5; }
+
+  > button {
+    z-index: 2;
+    inset-block-start: 50%;
   }
 
   [aria-roledescription="slide"] {
-    background: #e7ede8;
-    border-radius: 0.75rem;
-    overflow: hidden;
     position: absolute;
     inset: 0;
+    background: ${colours.darkGreen};
+    border-radius: 0.75rem;
+    overflow: hidden;
   }
 
   [aria-roledescription="slide"] :is(img, video) {
+    display: block;
     width: 100%;
     height: 100%;
+    object-fit: cover;
+  }
+`;
+
+const stylesSlideCopy = css`
+  position: absolute;
+  inset: auto 0 0;
+  max-block-size: 100%;
+  overflow: auto;
+  padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem) clamp(1.5rem, 5cqi, 4rem);
+  background: linear-gradient(0deg, #092219f5, #092219de 73%, #09221900);
+  color: #fff;
+  pointer-events: none;
+
+  h2 {
+    margin: 0;
+    font-size: clamp(1.45rem, 4.3cqi, 3.25rem);
+    line-height: 1.1;
+    color: inherit;
+    text-wrap: balance;
+  }
+
+  p { margin: 0.75rem 0 0; white-space: pre-line; }
+  > div { max-width: 38rem; pointer-events: auto; }
+
+  a {
+    margin-block-start: 1rem;
+    background: #fff;
+    color: ${colours.darkGreen};
+    border: 2px solid transparent;
+  }
+
+  a:hover { background: ${colours.lightGreen}; }
+  a:focus-visible {
+    background: ${colours.infoYellow};
+    color: ${colours.infoBlue};
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
   }
 `;
 
@@ -212,12 +251,20 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
   if (!slides.length) return null;
   const slide = slides[active];
   const multiple = slides.length > 1;
-  const status = `${slide.media.mimeType?.startsWith("video/") ? "Video" : "Image"} ${active + 1} of ${slides.length}`;
+  const video = slide.media.mimeType?.startsWith("video/");
+  const status = `${video ? "Video" : "Image"} ${active + 1} of ${slides.length}`;
 
-  return <div role="group" aria-roledescription="carousel" aria-label="Media carousel">
+  return <div css={{ containerType: "inline-size" }} role="group" aria-roledescription="carousel" aria-label="Media carousel">
     <div css={[stylesMediaArrows, stylesCarouselFrame]}>
       <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}>
-        <PageMedia key={active} media={slide.media} fit="contain" />
+        <PageMedia key={active} media={slide.media} fit="cover" />
+        {(slide.title || slide.text || slide.link) && <div css={[stylesSlideCopy, video && { bottom: "3rem" }]}>
+          <div>
+            {slide.title && <H2>{slide.title}</H2>}
+            {slide.text && <p>{slide.text}</p>}
+            {slide.link && <a css={stylesButton} href={slide.link.href}>{slide.link.label}</a>}
+          </div>
+        </div>}
       </div>
       {multiple && <>
         <button type="button" aria-label="Previous slide" aria-disabled={active === 0}
@@ -236,11 +283,6 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
         onClick={() => setActive(index)} />)}
     </div>}
     <span css={stylesSlideStatus} aria-live="polite" aria-atomic="true">{status}</span>
-    {(slide.title || slide.text || slide.link) && <div css={{ width: "min(100%, 57rem)", margin: "0.75rem auto 0" }}>
-      {slide.title && <H2>{slide.title}</H2>}
-      {slide.text && <p css={{ whiteSpace: "pre-line" }}>{slide.text}</p>}
-      {slide.link && <a css={[stylesButton, stylesBtnSecondary]} href={slide.link.href}>{slide.link.label}</a>}
-    </div>}
   </div>;
 }
 
