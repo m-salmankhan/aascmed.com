@@ -314,9 +314,13 @@ test(
       await previous.press('Space');
       await interactive.getByText('Image 1 of 3', { exact: true }).waitFor();
       const secondDot = interactive.getByRole('button', { name: 'Show slide 2' });
+      const dots = renderedCarousel.getByRole('group', { name: 'Choose a slide' });
       const slideBox = await heroSlide.boundingBox();
-      const dotBox = await secondDot.boundingBox();
-      assert.ok(slideBox && dotBox && dotBox.y >= slideBox.y + slideBox.height - 60 && dotBox.y + dotBox.height <= slideBox.y + slideBox.height);
+      const dotBox = await dots.boundingBox();
+      assert.ok(slideBox && dotBox);
+      const dotGap = slideBox.y + slideBox.height - dotBox.y - dotBox.height;
+      const oneEm = await dots.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      assert.ok(Math.abs(dotGap - oneEm) < 1, 'dots sit one em above the slide edge');
       assert.equal(await next.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
       await secondDot.click();
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
