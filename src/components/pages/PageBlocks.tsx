@@ -3,7 +3,7 @@ import { css } from "@emotion/react";
 import type { MediaDescriptor } from "../../content/models";
 import type { CarouselSlide, SitePageBlock } from "../../server/content/site-pages";
 import { colours, gridSpacing, thumbnailOverlayGradient } from "../../styles/theme";
-import { H2 } from "../headings";
+import { H2, SectionHeader } from "../headings";
 import { Image } from "../media/image";
 import { StrapiBlocksRenderer } from "../strapi/blocks-renderer";
 import { ProviderProfileList, type ProviderViewItem } from "../providers/profile-list";
@@ -348,6 +348,10 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
 function RenderBlock({ block, minimumHeadingLevel }: { block: PreparedPageBlock; minimumHeadingLevel: 1 | 2 }) {
   switch (block.kind) {
     case "rich-text": return <StrapiBlocksRenderer content={block.text} minimumHeadingLevel={minimumHeadingLevel} />;
+    case "section-header": return <SectionHeader css={{ paddingInline: 0 }}
+      heading={<H2>{block.title}</H2>}
+      bodyContent={<StrapiBlocksRenderer content={block.text} minimumHeadingLevel={3} />}
+    />;
     case "columns": return <div css={stylesColumns}>
       <StrapiBlocksRenderer content={block.left} minimumHeadingLevel={minimumHeadingLevel} />
       <StrapiBlocksRenderer content={block.right} minimumHeadingLevel={minimumHeadingLevel} />
