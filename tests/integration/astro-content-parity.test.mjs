@@ -61,7 +61,7 @@ function addSitePages(cms) {
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
-        { __component: 'generic.gallery', images: [galleryPhoto] },
+        { __component: 'generic.gallery', images: [galleryPhoto, blockImage] },
         { __component: 'generic.carousel', images: [blockImage, secondPhoto] },
         { __component: 'generic.team-profiles', people: [
           person,
@@ -286,6 +286,18 @@ test(
       assert.ok(await next.isDisabled());
       await previous.press('Space');
       await interactive.getByText('Image 1 of 2', { exact: true }).waitFor();
+      const secondDot = interactive.getByRole('button', { name: 'Show image 2' });
+      await secondDot.click();
+      await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
+      assert.equal(await secondDot.getAttribute('aria-current'), 'true');
+      const gallery = interactive.getByRole('group', { name: 'Image gallery' });
+      const galleryLeft = gallery.getByRole('button', { name: 'Scroll gallery left' });
+      const galleryRight = gallery.getByRole('button', { name: 'Scroll gallery right' });
+      assert.ok(await galleryLeft.isDisabled());
+      await galleryRight.click();
+      await gallery.locator('button[aria-label="Scroll gallery right"][aria-disabled="true"]').waitFor();
+      await galleryLeft.click();
+      await gallery.locator('button[aria-label="Scroll gallery left"][aria-disabled="true"]').waitFor();
       await interactive.setViewportSize({ width: 1280, height: 900 });
       const desktop = interactive.getByRole('navigation', { name: 'Main navigation' }).locator('.desktop-links');
       assert.equal(await desktop.getByRole('link', { name: 'Clinical Trials' }).getAttribute('aria-current'), 'page');
