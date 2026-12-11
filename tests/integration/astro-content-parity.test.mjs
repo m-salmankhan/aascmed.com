@@ -39,6 +39,18 @@ function addSitePages(cms) {
     const blockImage = { ...state.providers[0].image, alternativeText: 'Program photo' };
     const galleryPhoto = { ...blockImage, alternativeText: 'Gallery photo', caption: 'The consultation room' };
     const secondPhoto = { ...blockImage, alternativeText: 'Second carousel photo' };
+    const clip = { url: '/uploads/example-study.webm', mime: 'video/webm', alternativeText: 'Example study video' };
+    const carousel = { __component: 'generic.carousel', slides: [
+      { media: blockImage, title: 'What a visit looks like', text: 'Learn about the study.', linkLabel: 'Ask a question', linkAddress: '/contact/' },
+      { media: secondPhoto, linkLabel: 'Unsafe link', linkAddress: '//other.example/' },
+      { media: clip, title: 'About the research setting' },
+    ] };
+    const gallery = { __component: 'generic.gallery', images: [
+      galleryPhoto, { ...blockImage, caption: 'Laboratory equipment' }, blockImage,
+      { ...secondPhoto, alternativeText: 'Study setting' }, clip,
+    ] };
+    state.blogs[0].content.push(gallery, carousel);
+
     const person = {
       ...state.providers[0],
       documentId: 'research-profile',
@@ -61,8 +73,8 @@ function addSitePages(cms) {
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
-        { __component: 'generic.gallery', images: [galleryPhoto, { ...blockImage, caption: 'Laboratory equipment' }, blockImage, { ...secondPhoto, alternativeText: 'Study setting' }, blockImage] },
-        { __component: 'generic.carousel', images: [blockImage, secondPhoto] },
+        gallery,
+        carousel,
         { __component: 'generic.team-profiles', people: [
           person,
           { ...person, documentId: 'unpublished-person', publishedAt: null, name: { fullName: `${draftMarker} Researcher` } },
@@ -258,7 +270,7 @@ test(
       await page.goto(`${staticOrigin}/clinical-trials/`);
       const clinicalPage = page.getByRole('main');
       assert.deepEqual(await clinicalPage.getByRole('heading').allTextContents(), [
-        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'PUBLISHED Example Researcher ',
+        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'What a visit looks like', 'PUBLISHED Example Researcher ',
       ]);
       assert.equal(await clinicalPage.getByText('Director of Clinical Research').count(), 1);
       assert.equal(await clinicalPage.getByText('MPH', { exact: true }).count(), 1);
@@ -280,16 +292,28 @@ test(
       const previous = interactive.getByRole('button', { name: 'Previous slide' });
       const next = interactive.getByRole('button', { name: 'Next slide' });
       assert.ok(await previous.isDisabled());
+      const renderedCarousel = interactive.getByRole('group', { name: 'Media carousel' });
+      assert.equal(await renderedCarousel.getByRole('link', { name: 'Ask a question' }).getAttribute('href'), '/contact/');
+      const frameRatio = () => renderedCarousel.locator('[aria-roledescription="slide"]').evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.width / box.height;
+      });
+      assert.ok(Math.abs((await frameRatio()) - 1.5) < 0.01);
       await next.focus();
       await next.press('Enter');
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
-      assert.ok(await next.isDisabled());
+      assert.equal(await renderedCarousel.getByRole('link', { name: 'Unsafe link' }).count(), 0);
       await previous.press('Space');
-      await interactive.getByText('Image 1 of 2', { exact: true }).waitFor();
-      const secondDot = interactive.getByRole('button', { name: 'Show image 2' });
+      await interactive.getByText('Image 1 of 3', { exact: true }).waitFor();
+      const secondDot = interactive.getByRole('button', { name: 'Show slide 2' });
       await secondDot.click();
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
       assert.equal(await secondDot.getAttribute('aria-current'), 'true');
+      await renderedCarousel.getByRole('button', { name: 'Show slide 3' }).click();
+      const carouselVideo = renderedCarousel.locator('video[controls]');
+      assert.equal(await carouselVideo.count(), 1);
+      assert.ok(await carouselVideo.evaluate(video => video.paused));
+      assert.ok(Math.abs((await frameRatio()) - 1.5) < 0.01);
       await interactive.setViewportSize({ width: 1920, height: 1080 });
       const gallery = interactive.getByRole('group', { name: 'Image gallery' });
       assert.equal(await gallery.locator('figure').evaluateAll((figures) => {
@@ -297,6 +321,7 @@ test(
         return figures.filter((figure) => figure.getBoundingClientRect().right <= right + 1).length;
       }), 4);
       assert.deepEqual(await gallery.locator('figcaption').allTextContents(), ['The consultation room', 'Laboratory equipment']);
+      assert.equal(await gallery.locator('video[controls]').count(), 1);
       const galleryLeft = gallery.getByRole('button', { name: 'Scroll gallery left' });
       const galleryRight = gallery.getByRole('button', { name: 'Scroll gallery right' });
       assert.ok(await galleryLeft.isDisabled());
@@ -317,6 +342,9 @@ test(
       assert.equal(await mobile.getByRole('link', { name: 'Clinical Trials' }).getAttribute('href'), '/clinical-trials/');
       await interactive.keyboard.press('Escape');
       await mobile.waitFor({ state: 'hidden' });
+      await interactive.goto(`${staticOrigin}/blog/article-1/`);
+      await interactive.getByRole('group', { name: 'Image gallery' }).waitFor();
+      await interactive.getByRole('group', { name: 'Media carousel' }).getByRole('link', { name: 'Ask a question' }).waitFor();
       await interactive.close();
       await stop(staticServer);
       staticServer = undefined;
