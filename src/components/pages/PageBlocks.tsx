@@ -60,6 +60,7 @@ const stylesMediaArrows = css`
 const stylesCarouselFrame = css`
   aspect-ratio: 3 / 2;
 
+  @media (min-width: 64rem) { aspect-ratio: 2 / 1; }
   @container (max-width: 36rem) { aspect-ratio: 4 / 5; }
 
   > button {
@@ -102,6 +103,8 @@ const stylesSlideOverlay = css`
   &::before {
     backdrop-filter: blur(10px);
     mask-image: var(--blur-fade);
+
+    @media (min-width: 64rem) { backdrop-filter: blur(22px); }
   }
 
   &::after {
