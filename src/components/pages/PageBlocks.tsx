@@ -105,8 +105,8 @@ const stylesSlideOverlay = css`
     mask-image: var(--blur-fade);
 
     @media (min-width: 64rem) {
-      backdrop-filter: blur(36px) brightness(0.58);
-      mask-image: linear-gradient(to top right, black 30%, #000c 48%, transparent 76%);
+      backdrop-filter: blur(64px) brightness(0.58);
+      mask-image: linear-gradient(to top right, black 40%, #000d 55%, transparent 80%);
     }
   }
 
