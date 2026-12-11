@@ -37,7 +37,7 @@ function addSitePages(cms) {
   const text = (copy) => [{ type: 'paragraph', children: [{ type: 'text', text: copy }] }];
   for (const [state, prefix] of [[cms.published, 'PUBLISHED'], [cms.draft, draftMarker]]) {
     const blockImage = { ...state.providers[0].image, alternativeText: 'Program photo' };
-    const galleryPhoto = { ...blockImage, alternativeText: 'Gallery photo' };
+    const galleryPhoto = { ...blockImage, alternativeText: 'Gallery photo', caption: 'The consultation room' };
     const secondPhoto = { ...blockImage, alternativeText: 'Second carousel photo' };
     const person = {
       ...state.providers[0],
@@ -61,7 +61,7 @@ function addSitePages(cms) {
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
-        { __component: 'generic.gallery', images: [galleryPhoto, blockImage] },
+        { __component: 'generic.gallery', images: [galleryPhoto, { ...blockImage, caption: 'Laboratory equipment' }] },
         { __component: 'generic.carousel', images: [blockImage, secondPhoto] },
         { __component: 'generic.team-profiles', people: [
           person,
@@ -291,6 +291,7 @@ test(
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
       assert.equal(await secondDot.getAttribute('aria-current'), 'true');
       const gallery = interactive.getByRole('group', { name: 'Image gallery' });
+      assert.deepEqual(await gallery.locator('figcaption').allTextContents(), ['The consultation room', 'Laboratory equipment']);
       const galleryLeft = gallery.getByRole('button', { name: 'Scroll gallery left' });
       const galleryRight = gallery.getByRole('button', { name: 'Scroll gallery right' });
       assert.ok(await galleryLeft.isDisabled());
