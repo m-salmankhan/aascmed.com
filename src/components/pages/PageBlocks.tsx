@@ -135,6 +135,8 @@ const stylesSlideCopy = css`
     margin: 0;
     font-size: clamp(1.45rem, 4.3cqi, 3.25rem);
     line-height: 1.1;
+    font-kerning: normal;
+    letter-spacing: -0.025em;
     color: inherit;
     text-wrap: balance;
   }
@@ -144,6 +146,8 @@ const stylesSlideCopy = css`
 
   a {
     margin-block-start: 1rem;
+    font-kerning: normal;
+    letter-spacing: -0.015em;
     text-shadow: none;
     background: #fff;
     color: ${colours.darkGreen};
