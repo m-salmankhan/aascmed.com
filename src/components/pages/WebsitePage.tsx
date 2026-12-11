@@ -54,6 +54,8 @@ const stylesMediaArrows = css`
     cursor: pointer;
   }
 
+  svg { width: 0.875rem; height: 0.875rem; fill: currentColor; }
+
   button:first-of-type { inset-inline-start: clamp(0.5rem, 2vw, 1rem); }
   button:last-of-type { inset-inline-end: clamp(0.5rem, 2vw, 1rem); }
   button:hover:not([aria-disabled="true"]) { background: ${colours.lightGreen}; }
@@ -63,7 +65,8 @@ const stylesMediaArrows = css`
 
 const stylesCarouselFrame = css`
   aspect-ratio: 3 / 2;
-  max-block-size: 38rem;
+  width: min(100%, 57rem);
+  margin-inline: auto;
   background: #e7ede8;
   border-radius: 0.75rem;
   overflow: hidden;
