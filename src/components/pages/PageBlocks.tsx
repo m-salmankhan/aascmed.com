@@ -128,13 +128,13 @@ const stylesSlideCopy = css`
     position: absolute;
     inset: 0;
     pointer-events: none;
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px) brightness(0.60);
     mask-image: linear-gradient(to bottom, transparent, black 2rem);
 
     @media (min-width: 64rem) {
-      backdrop-filter: blur(64px) brightness(0.58);
+      backdrop-filter: blur(64px) brightness(0.49);
       mask-image: linear-gradient(to bottom, transparent, black 2rem),
-        linear-gradient(to right, black min(40rem, 70%), transparent min(57rem, 100%));
+        linear-gradient(to right, black min(45rem, 76%), transparent min(57rem, 100%));
       mask-composite: intersect;
     }
   }
