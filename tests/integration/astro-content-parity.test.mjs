@@ -73,6 +73,7 @@ function addSitePages(cms) {
         { __component: 'generic.rich-text', text: text('Learn about our clinical research program.') },
         { __component: 'generic.columns', left: text('Our focus'), right: text('What to expect') },
         { __component: 'generic.image', image: blockImage, caption: 'Our research program' },
+        { __component: 'generic.section-header', title: 'About the study', text: text('An introduction to the study.') },
         gallery,
         carousel,
         { __component: 'generic.team-profiles', people: [
@@ -270,7 +271,7 @@ test(
       await page.goto(`${staticOrigin}/clinical-trials/`);
       const clinicalPage = page.getByRole('main');
       assert.deepEqual(await clinicalPage.getByRole('heading').allTextContents(), [
-        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'What a visit looks like', 'PUBLISHED Example Researcher ',
+        'Clinical Trials', 'PUBLISHED Clinical Research Program', 'About the study', 'What a visit looks like', 'PUBLISHED Example Researcher ',
       ]);
       assert.equal(await clinicalPage.getByText('Director of Clinical Research').count(), 1);
       assert.equal(await clinicalPage.getByText('MPH', { exact: true }).count(), 1);
@@ -278,6 +279,10 @@ test(
       assert.equal(await clinicalPage.getByRole('img', { name: 'Gallery photo' }).count(), 1);
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
+        const sectionWidth = await clinicalPage.getByRole('heading', { name: 'About the study' }).evaluate(heading =>
+          heading.parentElement.getBoundingClientRect().width /
+          heading.parentElement.parentElement.getBoundingClientRect().width);
+        assert.ok(Math.abs(sectionWidth - (width === 390 ? 1 : 2 / 3)) < 0.01);
         const [left, right] = await Promise.all([
           clinicalPage.getByText('Our focus', { exact: true }).boundingBox(),
           clinicalPage.getByText('What to expect', { exact: true }).boundingBox(),
@@ -311,7 +316,8 @@ test(
       const secondDot = interactive.getByRole('button', { name: 'Show slide 2' });
       const slideBox = await heroSlide.boundingBox();
       const dotBox = await secondDot.boundingBox();
-      assert.ok(slideBox && dotBox && dotBox.y >= slideBox.y && dotBox.y + dotBox.height <= slideBox.y + slideBox.height);
+      assert.ok(slideBox && dotBox && dotBox.y >= slideBox.y + slideBox.height - 60 && dotBox.y + dotBox.height <= slideBox.y + slideBox.height);
+      assert.equal(await next.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
       await secondDot.click();
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
       assert.equal(await secondDot.getAttribute('aria-current'), 'true');
