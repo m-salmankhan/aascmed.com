@@ -104,12 +104,17 @@ const stylesSlideOverlay = css`
     backdrop-filter: blur(10px);
     mask-image: var(--blur-fade);
 
-    @media (min-width: 64rem) { backdrop-filter: blur(22px); }
+    @media (min-width: 64rem) {
+      backdrop-filter: blur(36px) brightness(0.58);
+      mask-image: linear-gradient(to top right, black 30%, #000c 48%, transparent 76%);
+    }
   }
 
   &::after {
     background: ${thumbnailOverlayGradient};
     mask-image: var(--tint-fade);
+
+    @media (min-width: 64rem) { opacity: 0.55; }
   }
 `;
 
@@ -237,10 +242,18 @@ function ImageGallery({ images }: { images: MediaDescriptor[] }) {
 }
 
 const stylesCarouselDots = css`
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  margin-block-start: 0.25rem;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  background: #002513c9;
+  border-radius: 1.375rem;
 
   button {
     display: grid;
@@ -251,7 +264,7 @@ const stylesCarouselDots = css`
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: ${colours.brandPrimary};
+    color: #fff;
     cursor: pointer;
   }
 
@@ -265,8 +278,8 @@ const stylesCarouselDots = css`
   }
 
   button[aria-current="true"]::before { background: currentColor; }
-  button:hover { background: #e7ede8; }
-  button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  button:hover { background: #ffffff26; }
+  button:focus-visible { outline: 2px solid ${colours.infoYellow}; outline-offset: -3px; }
 `;
 
 const stylesSlideStatus = css`
@@ -287,7 +300,7 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
   const video = slide.media.mimeType?.startsWith("video/");
   const status = `${video ? "Video" : "Image"} ${active + 1} of ${slides.length}`;
 
-  return <div css={{ containerType: "inline-size" }} role="group" aria-roledescription="carousel" aria-label="Media carousel">
+  return <div css={{ containerType: "inline-size", position: "relative" }} role="group" aria-roledescription="carousel" aria-label="Media carousel">
     <div css={[stylesMediaArrows, stylesCarouselFrame]}>
       <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}
         css={hasCopy && [stylesSlideOverlay, video && css`&::before, &::after { bottom: 3rem; }`]}>
