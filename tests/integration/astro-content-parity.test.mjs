@@ -301,7 +301,7 @@ test(
         const box = el.getBoundingClientRect();
         return box.width / box.height;
       });
-      assert.ok(Math.abs((await frameRatio()) - 1.5) < 0.01);
+      assert.ok(Math.abs((await frameRatio()) - 2) < 0.01);
       await next.focus();
       await next.press('Enter');
       await interactive.getByRole('img', { name: 'Second carousel photo' }).waitFor();
@@ -316,7 +316,7 @@ test(
       const carouselVideo = renderedCarousel.locator('video[controls]');
       assert.equal(await carouselVideo.count(), 1);
       assert.ok(await carouselVideo.evaluate(video => video.paused));
-      assert.ok(Math.abs((await frameRatio()) - 1.5) < 0.01);
+      assert.ok(Math.abs((await frameRatio()) - 2) < 0.01);
       await interactive.setViewportSize({ width: 1920, height: 1080 });
       const gallery = interactive.getByRole('group', { name: 'Image gallery' });
       assert.equal(await gallery.locator('figure').evaluateAll((figures) => {
@@ -338,6 +338,7 @@ test(
       assert.deepEqual((await desktop.getByRole('link').allTextContents()).slice(-2), ['Clinical Trials', 'Contact']);
       assert.equal(await interactive.locator('body').evaluate((body) => body.scrollWidth), 1280);
       await interactive.setViewportSize({ width: 390, height: 844 });
+      assert.ok(Math.abs((await frameRatio()) - 0.8) < 0.01);
       await interactive.locator('summary').click();
       const mobile = interactive.getByRole('dialog', { name: 'Mobile menu' });
       await mobile.waitFor();
