@@ -350,7 +350,7 @@ function RenderBlock({ block, minimumHeadingLevel }: { block: PreparedPageBlock;
     case "rich-text": return <StrapiBlocksRenderer content={block.text} minimumHeadingLevel={minimumHeadingLevel} />;
     case "section-header": return <SectionHeader css={{ paddingInline: 0 }}
       heading={<H2>{block.title}</H2>}
-      bodyContent={<StrapiBlocksRenderer content={block.text} minimumHeadingLevel={3} />}
+      bodyContent={<StrapiBlocksRenderer content={block.text} minimumHeadingLevel={2} />}
     />;
     case "columns": return <div css={stylesColumns}>
       <StrapiBlocksRenderer content={block.left} minimumHeadingLevel={minimumHeadingLevel} />
