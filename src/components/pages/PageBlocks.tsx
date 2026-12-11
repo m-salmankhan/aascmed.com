@@ -63,10 +63,18 @@ const stylesCarouselFrame = css`
   @media (min-width: 64rem) { aspect-ratio: 2 / 1; }
   @container (max-width: 36rem) { aspect-ratio: 4 / 5; }
 
-  > button {
+  && > button {
     z-index: 2;
-    inset-block-start: 50%;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    color: #fff;
   }
+
+  && > button:hover:not([aria-disabled="true"]) { background: transparent; }
+  && > button[aria-disabled="true"] { color: #ffffff80; }
+  && > button:focus-visible { background: transparent; color: ${colours.infoYellow}; }
+  > button svg { width: 1.25rem; height: 1.25rem; filter: drop-shadow(0 1px 3px #000); }
 
   [aria-roledescription="slide"] {
     position: absolute;
@@ -86,31 +94,15 @@ const stylesCarouselFrame = css`
 
 const stylesSlideOverlay = css`
   --tint-fade: linear-gradient(to top right, black 30%, #000b 50%, transparent 78%);
-  --blur-fade: linear-gradient(to top right, black 17%, #0006 39%, transparent 64%);
-
   @container (max-width: 36rem) {
     --tint-fade: linear-gradient(to top, black 42%, #000e 63%, transparent 91%);
-    --blur-fade: linear-gradient(to top, black 20%, #0006 53%, transparent 78%);
   }
 
-  &::before, &::after {
+  &::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-  }
-
-  &::before {
-    backdrop-filter: blur(10px);
-    mask-image: var(--blur-fade);
-
-    @media (min-width: 64rem) {
-      backdrop-filter: blur(64px) brightness(0.58);
-      mask-image: linear-gradient(to top right, black 40%, #000d 55%, transparent 80%);
-    }
-  }
-
-  &::after {
     background: ${thumbnailOverlayGradient};
     mask-image: var(--tint-fade);
 
@@ -122,13 +114,29 @@ const stylesSlideOverlay = css`
 
 const stylesSlideCopy = css`
   position: absolute;
-  inset: auto 0 0;
-  max-block-size: 100%;
+  inset: auto 0 var(--copy-bottom) 0;
+  max-block-size: calc(100% - var(--copy-bottom));
   overflow: auto;
   padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem) clamp(1.5rem, 5cqi, 4rem);
   z-index: 1;
   color: #fff;
   pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    backdrop-filter: blur(10px);
+    mask-image: linear-gradient(to bottom, transparent, black 2rem);
+
+    @media (min-width: 64rem) {
+      backdrop-filter: blur(64px) brightness(0.58);
+      mask-image: linear-gradient(to bottom, transparent, black 2rem),
+        linear-gradient(to right, black min(40rem, 70%), transparent min(57rem, 100%));
+      mask-composite: intersect;
+    }
+  }
 
   h2 {
     margin: 0;
@@ -139,7 +147,7 @@ const stylesSlideCopy = css`
   }
 
   p { margin: 0.75rem 0 0; white-space: pre-line; }
-  > div { max-width: 38rem; pointer-events: auto; }
+  > div { position: relative; max-width: 38rem; pointer-events: auto; }
 
   a {
     margin-block-start: 1rem;
@@ -244,7 +252,7 @@ function ImageGallery({ images }: { images: MediaDescriptor[] }) {
 const stylesCarouselDots = css`
   position: absolute;
   z-index: 2;
-  inset-block-start: 0.75rem;
+  inset-block-end: calc(var(--video-controls) + 0.25rem);
   inset-inline-start: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -298,14 +306,18 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
   const multiple = slides.length > 1;
   const hasCopy = Boolean(slide.title || slide.text || slide.link);
   const video = slide.media.mimeType?.startsWith("video/");
+  const videoControls = video ? "3rem" : "0rem";
   const status = `${video ? "Video" : "Image"} ${active + 1} of ${slides.length}`;
 
-  return <div css={{ containerType: "inline-size", position: "relative" }} role="group" aria-roledescription="carousel" aria-label="Media carousel">
+  return <div css={{ containerType: "inline-size", position: "relative" }} style={{
+    "--video-controls": videoControls,
+    "--copy-bottom": multiple ? `calc(${videoControls} + 2.75rem)` : videoControls,
+  } as React.CSSProperties} role="group" aria-roledescription="carousel" aria-label="Media carousel">
     <div css={[stylesMediaArrows, stylesCarouselFrame]}>
       <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}
-        css={hasCopy && [stylesSlideOverlay, video && css`&::before, &::after { bottom: 3rem; }`]}>
+        css={hasCopy && [stylesSlideOverlay, video && css`&::after { bottom: 3rem; }`]}>
         <PageMedia key={active} media={slide.media} fit="cover" />
-        {hasCopy && <div css={[stylesSlideCopy, video && { bottom: "3rem" }]}>
+        {hasCopy && <div css={stylesSlideCopy}>
           <div>
             {slide.title && <H2>{slide.title}</H2>}
             {slide.text && <p>{slide.text}</p>}
