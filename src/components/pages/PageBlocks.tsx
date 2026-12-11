@@ -114,10 +114,11 @@ const stylesSlideOverlay = css`
 
 const stylesSlideCopy = css`
   position: absolute;
-  inset: auto 0 var(--copy-bottom) 0;
-  max-block-size: calc(100% - var(--copy-bottom));
+  inset: auto 0 var(--video-controls) 0;
+  max-block-size: calc(100% - var(--video-controls));
   overflow: auto;
-  padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem) clamp(1.5rem, 5cqi, 4rem);
+  padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem)
+    calc(clamp(1.5rem, 5cqi, 4rem) + var(--slide-dots-space));
   z-index: 1;
   color: #fff;
   pointer-events: none;
@@ -311,7 +312,7 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
 
   return <div css={{ containerType: "inline-size", position: "relative" }} style={{
     "--video-controls": videoControls,
-    "--copy-bottom": multiple ? `calc(${videoControls} + 2.75rem)` : videoControls,
+    "--slide-dots-space": multiple ? "2.75rem" : "0rem",
   } as React.CSSProperties} role="group" aria-roledescription="carousel" aria-label="Media carousel">
     <div css={[stylesMediaArrows, stylesCarouselFrame]}>
       <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}
