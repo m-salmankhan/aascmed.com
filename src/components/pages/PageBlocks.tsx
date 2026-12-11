@@ -117,7 +117,8 @@ const stylesSlideCopy = css`
   inset: auto 0 var(--video-controls) 0;
   max-block-size: calc(100% - var(--video-controls));
   overflow: auto;
-  padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem)
+  --copy-top-padding: clamp(2rem, 6cqi, 5rem);
+  padding: var(--copy-top-padding) clamp(3.5rem, 7cqi, 6rem)
     calc(clamp(1.5rem, 5cqi, 4rem) + var(--slide-dots-space));
   z-index: 1;
   color: #fff;
@@ -129,11 +130,11 @@ const stylesSlideCopy = css`
     inset: 0;
     pointer-events: none;
     backdrop-filter: blur(10px) brightness(0.60);
-    mask-image: linear-gradient(to bottom, transparent, black 2rem);
+    mask-image: linear-gradient(to bottom, transparent, black var(--copy-top-padding));
 
     @media (min-width: 64rem) {
       backdrop-filter: blur(64px) brightness(0.49);
-      mask-image: linear-gradient(to bottom, transparent, black 2rem),
+      mask-image: linear-gradient(to bottom, transparent, black var(--copy-top-padding)),
         linear-gradient(to right, black min(45rem, 76%), transparent min(57rem, 100%));
       mask-composite: intersect;
     }
