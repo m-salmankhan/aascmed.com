@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { css } from "@emotion/react";
 import type { MediaDescriptor } from "../../content/models";
 import type { CarouselSlide, SitePageBlock } from "../../server/content/site-pages";
-import { colours, gridSpacing } from "../../styles/theme";
+import { colours, gridSpacing, thumbnailOverlayGradient } from "../../styles/theme";
 import { H2 } from "../headings";
 import { Image } from "../media/image";
 import { StrapiBlocksRenderer } from "../strapi/blocks-renderer";
@@ -83,13 +83,41 @@ const stylesCarouselFrame = css`
   }
 `;
 
+const stylesSlideOverlay = css`
+  --tint-fade: linear-gradient(to top right, black 30%, #000b 50%, transparent 78%);
+  --blur-fade: linear-gradient(to top right, black 17%, #0006 39%, transparent 64%);
+
+  @container (max-width: 36rem) {
+    --tint-fade: linear-gradient(to top, black 36%, #000d 58%, transparent 91%);
+    --blur-fade: linear-gradient(to top, black 20%, #0006 53%, transparent 78%);
+  }
+
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  &::before {
+    backdrop-filter: blur(10px);
+    mask-image: var(--blur-fade);
+  }
+
+  &::after {
+    background: ${thumbnailOverlayGradient};
+    mask-image: var(--tint-fade);
+  }
+`;
+
 const stylesSlideCopy = css`
   position: absolute;
   inset: auto 0 0;
   max-block-size: 100%;
   overflow: auto;
   padding: clamp(2rem, 6cqi, 5rem) clamp(3.5rem, 7cqi, 6rem) clamp(1.5rem, 5cqi, 4rem);
-  background: linear-gradient(0deg, #092219f5, #092219de 73%, #09221900);
+  z-index: 1;
+  text-shadow: 0 1px 5px #002513c9;
   color: #fff;
   pointer-events: none;
 
@@ -106,6 +134,7 @@ const stylesSlideCopy = css`
 
   a {
     margin-block-start: 1rem;
+    text-shadow: none;
     background: #fff;
     color: ${colours.darkGreen};
     border: 2px solid transparent;
@@ -251,14 +280,16 @@ function ImageCarousel({ slides }: { slides: CarouselSlide[] }) {
   if (!slides.length) return null;
   const slide = slides[active];
   const multiple = slides.length > 1;
+  const hasCopy = Boolean(slide.title || slide.text || slide.link);
   const video = slide.media.mimeType?.startsWith("video/");
   const status = `${video ? "Video" : "Image"} ${active + 1} of ${slides.length}`;
 
   return <div css={{ containerType: "inline-size" }} role="group" aria-roledescription="carousel" aria-label="Media carousel">
     <div css={[stylesMediaArrows, stylesCarouselFrame]}>
-      <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}>
+      <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${slides.length}`}
+        css={hasCopy && [stylesSlideOverlay, video && css`&::before, &::after { bottom: 3rem; }`]}>
         <PageMedia key={active} media={slide.media} fit="cover" />
-        {(slide.title || slide.text || slide.link) && <div css={[stylesSlideCopy, video && { bottom: "3rem" }]}>
+        {hasCopy && <div css={[stylesSlideCopy, video && { bottom: "3rem" }]}>
           <div>
             {slide.title && <H2>{slide.title}</H2>}
             {slide.text && <p>{slide.text}</p>}
