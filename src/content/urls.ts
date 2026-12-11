@@ -109,3 +109,12 @@ export function sortByDateDescending<T extends { date?: string | null }>(records
     })
     .map(({ record }) => record);
 }
+
+/** Restrict editor-supplied links to local paths or HTTPS URLs without credentials. */
+export function safeContentHref(input: unknown): string | undefined {
+  if (typeof input !== "string" || /[\s\u0000-\u001f\u007f\\]/.test(input)) return;
+  if (/^\/(?!\/)/.test(input)) return input;
+  if (!input.startsWith("https://")) return;
+  const url = URL.parse(input);
+  if (url && !url.username && !url.password) return url.href;
+}

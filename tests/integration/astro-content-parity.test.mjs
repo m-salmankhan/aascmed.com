@@ -260,8 +260,8 @@ test(
       const interactive = await browser.newPage();
       await interactive.goto(`${staticOrigin}/clinical-trials/`);
       await interactive.locator('astro-island[ssr]').waitFor({ state: 'detached' });
-      const previous = interactive.getByRole('button', { name: 'Previous image' });
-      const next = interactive.getByRole('button', { name: 'Next image' });
+      const previous = interactive.getByRole('button', { name: 'Previous slide' });
+      const next = interactive.getByRole('button', { name: 'Next slide' });
       assert.ok(await previous.isDisabled());
       await next.focus();
       await next.press('Enter');
