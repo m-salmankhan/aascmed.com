@@ -293,7 +293,10 @@ test(
       const next = interactive.getByRole('button', { name: 'Next slide' });
       assert.ok(await previous.isDisabled());
       const renderedCarousel = interactive.getByRole('group', { name: 'Media carousel' });
-      assert.equal(await renderedCarousel.getByRole('link', { name: 'Ask a question' }).getAttribute('href'), '/contact/');
+      const heroSlide = renderedCarousel.locator('[aria-roledescription="slide"]');
+      assert.equal(await heroSlide.getByRole('link', { name: 'Ask a question' }).getAttribute('href'), '/contact/');
+      const image = heroSlide.locator('img');
+      assert.equal(await image.evaluate(el => getComputedStyle(el).objectFit), 'cover');
       const frameRatio = () => renderedCarousel.locator('[aria-roledescription="slide"]').evaluate(el => {
         const box = el.getBoundingClientRect();
         return box.width / box.height;
