@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { css } from "@emotion/react";
 import type { MediaDescriptor } from "../../content/models";
 import type { SitePageBlock } from "../../server/content/site-pages";
@@ -35,34 +35,8 @@ const stylesColumns = css`
   @media (min-width: 48rem) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 `;
 
-const stylesGallery = css`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: 1rem;
-  align-items: start;
-`;
-
-const stylesCarouselFrame = css`
+const stylesMediaArrows = css`
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 2;
-  max-block-size: 38rem;
-  background: #e7ede8;
-  border-radius: 0.75rem;
-  overflow: hidden;
-
-  [aria-roledescription="slide"] {
-    width: 100%;
-    height: 100%;
-    position: absolute;
-    inset: 0;
-  }
-
-  [aria-roledescription="slide"] img {
-    width: 100%;
-    height: 100%;
-  }
 
   button {
     position: absolute;
@@ -86,6 +60,88 @@ const stylesCarouselFrame = css`
   button[aria-disabled="true"] { color: #626c65; cursor: default; }
   button:focus-visible { outline: 2px solid ${colours.darkGreen}; outline-offset: -4px; }
 `;
+
+const stylesCarouselFrame = css`
+  aspect-ratio: 3 / 2;
+  max-block-size: 38rem;
+  background: #e7ede8;
+  border-radius: 0.75rem;
+  overflow: hidden;
+
+  [aria-roledescription="slide"] {
+    position: absolute;
+    inset: 0;
+  }
+
+  [aria-roledescription="slide"] img {
+    width: 100%;
+    height: 100%;
+  }
+`;
+
+const stylesGalleryTrack = css`
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+
+  @media (prefers-reduced-motion: no-preference) { scroll-behavior: smooth; }
+
+  > div {
+    flex: 0 0 clamp(56%, 33rem, 85%);
+    aspect-ratio: 3 / 2;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    scroll-snap-align: start;
+  }
+
+  img { width: 100%; height: 100%; }
+`;
+
+function ImageGallery({ images }: { images: MediaDescriptor[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+
+  function updateEdges() {
+    const row = track.current;
+    if (!row) return;
+    const start = row.scrollLeft <= 1;
+    const end = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+    setEdges((current) => current.start === start && current.end === end ? current : { start, end });
+  }
+
+  useEffect(() => {
+    const row = track.current;
+    if (!row) return;
+    updateEdges();
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+
+  function scroll(direction: -1 | 1) {
+    const row = track.current;
+    const second = row?.children[1] as HTMLElement | undefined;
+    if (row && second) row.scrollBy({ left: direction * second.offsetLeft });
+  }
+
+  if (!images.length) return null;
+  if (images.length === 1) return <Image image={images[0]} />;
+
+  return <div css={stylesMediaArrows} role="group" aria-label="Image gallery">
+    <div ref={track} css={stylesGalleryTrack} onScroll={updateEdges}>
+      {images.map((image, index) => <div key={index}><Image image={image} fit="cover" /></div>)}
+    </div>
+    <button type="button" aria-label="Scroll gallery left" aria-disabled={edges.start} onClick={() => scroll(-1)}>
+      <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-left" />
+    </button>
+    <button type="button" aria-label="Scroll gallery right" aria-disabled={edges.end} onClick={() => scroll(1)}>
+      <FaIcons iconStyle={IconStyles.SOLID} icon="chevron-right" />
+    </button>
+  </div>;
+}
 
 const stylesCarouselDots = css`
   display: flex;
@@ -135,7 +191,7 @@ function ImageCarousel({ images }: { images: MediaDescriptor[] }) {
   if (images.length === 1) return <Image image={images[0]} />;
 
   return <div role="group" aria-roledescription="carousel" aria-label="Images">
-    <div css={stylesCarouselFrame}>
+    <div css={[stylesMediaArrows, stylesCarouselFrame]}>
       <div role="group" aria-roledescription="slide" aria-label={`${active + 1} of ${images.length}`}>
         <Image image={images[active]} fit="contain" />
       </div>
@@ -168,9 +224,7 @@ function RenderBlock({ block }: { block: WebsitePageBlock }) {
       <Image image={block.image} />
       {block.caption && <figcaption>{block.caption}</figcaption>}
     </figure>;
-    case "gallery": return block.images.length > 0 && <div css={stylesGallery}>
-      {block.images.map((image, index) => <Image key={index} image={image} />)}
-    </div>;
+    case "gallery": return <ImageGallery images={block.images} />;
     case "carousel": return <ImageCarousel images={block.images} />;
     case "team-profiles": return block.people.length > 0 && <ProviderProfileList providers={block.people} />;
   }
