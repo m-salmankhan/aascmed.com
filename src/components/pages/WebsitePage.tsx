@@ -48,8 +48,8 @@ const stylesMediaArrows = css`
     height: 2.75rem;
     border: 0;
     border-radius: 50%;
-    background: #fff;
-    color: ${colours.darkGreen};
+    background: ${colours.darkGreen};
+    color: #fff;
     box-shadow: 0 2px 8px #0003;
     cursor: pointer;
   }
@@ -58,20 +58,25 @@ const stylesMediaArrows = css`
 
   button:first-of-type { inset-inline-start: clamp(0.5rem, 2vw, 1rem); }
   button:last-of-type { inset-inline-end: clamp(0.5rem, 2vw, 1rem); }
-  button:hover:not([aria-disabled="true"]) { background: ${colours.lightGreen}; }
-  button[aria-disabled="true"] { color: #626c65; cursor: default; }
-  button:focus-visible { outline: 2px solid ${colours.darkGreen}; outline-offset: -4px; }
+  button:hover:not([aria-disabled="true"]) { background: ${colours.brandPrimary}; }
+  button[aria-disabled="true"] { background: #fff; color: #626c65; cursor: default; }
+  button:focus-visible { background: ${colours.infoYellow}; color: ${colours.infoBlue}; outline: 2px solid currentColor; outline-offset: -4px; }
 `;
 
 const stylesCarouselFrame = css`
   aspect-ratio: 3 / 2;
   width: min(100%, 57rem);
   margin-inline: auto;
-  background: #e7ede8;
-  border-radius: 0.75rem;
-  overflow: hidden;
+  @media (min-width: 48rem) {
+    width: min(calc(100% - 7rem), 57rem);
+    button:first-of-type { inset-inline-start: -3.5rem; }
+    button:last-of-type { inset-inline-end: -3.5rem; }
+  }
 
   [aria-roledescription="slide"] {
+    background: #e7ede8;
+    border-radius: 0.75rem;
+    overflow: hidden;
     position: absolute;
     inset: 0;
   }
