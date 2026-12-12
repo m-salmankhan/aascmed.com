@@ -28,7 +28,7 @@
     "start:ssr": "node dist-ssr/server/entry.mjs"
   },
   "dependencies": {
-    "@astrojs/node": "10.1.4",
+    "@astrojs/node": "11.1.15",
     "@astrojs/react": "7.1.9",
     "@astrojs/sitemap": "3.7.6",
     "@emotion/react": "^11.11.1",
@@ -36,7 +36,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@strapi/blocks-react-renderer": "^1.0.2",
     "@strapi/client": "1.6.2",
-    "astro": "6.4.8",
+    "astro": "7.4.14",
     "color": "^5",
     "mapbox-gl": "^3.36.0",
     "moment": "2.31.0",
