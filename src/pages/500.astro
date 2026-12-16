@@ -1,0 +1,21 @@
+---
+import SitePage from '../layouts/SitePage.astro';
+
+Astro.response.status = 500;
+---
+
+<SitePage pathname={Astro.url.pathname} title="Page temporarily unavailable" noIndex>
+  <main>
+    <h1>Page temporarily unavailable</h1>
+    <p>Please try again in a moment.</p>
+    <a href="/">Go to the homepage</a>
+  </main>
+</SitePage>
+
+<style>
+  main {
+    margin: 4rem auto;
+    max-width: 40rem;
+    padding-inline: 1rem;
+  }
+</style>

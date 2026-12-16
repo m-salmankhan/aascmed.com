@@ -647,6 +647,6 @@ test("published route references request scalar fields without expanded page con
       : [];
     return Response.json({ data, meta: { pagination: { pageCount: 1, total: data.length } } });
   }, getPublishedRouteManifest);
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 6);
   assert.deepEqual(routes, [{ pathname: "/clinics/crest-hill/", kind: "clinic", updatedAt: "2026-04-03T14:20:00.000Z" }]);
 });

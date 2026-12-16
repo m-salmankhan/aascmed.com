@@ -27,6 +27,18 @@ function civilDateParts(date: string): { year: string; month: string; day: strin
   return { year, month, day };
 }
 
+// These paths already belong to fixed routes or public asset directories.
+const reservedSitePageSlugs = new Set([
+  "404", "500", "admin", "assets", "blog", "clinics", "conditions", "contact", "og-images", "privacy",
+  "providers", "service-updates", "services",
+]);
+
+export function sitePagePath(slug: unknown): string | null {
+  return typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reservedSitePageSlugs.has(slug)
+    ? `/${slug}/`
+    : null;
+}
+
 /** Return the canonical blog route.
  * @param slug Blog record's URL slug, when available.
  * @returns `/blog/<slug>/`, or null for an absent or unsafe slug.
@@ -96,4 +108,13 @@ export function sortByDateDescending<T extends { date?: string | null }>(records
       return right - left || a.index - b.index;
     })
     .map(({ record }) => record);
+}
+
+/** Restrict editor-supplied links to local paths or HTTPS URLs without credentials. */
+export function safeContentHref(input: unknown): string | undefined {
+  if (typeof input !== "string" || /[\s\u0000-\u001f\u007f\\]/.test(input)) return;
+  if (/^\/(?!\/)/.test(input)) return input;
+  if (!input.startsWith("https://")) return;
+  const url = URL.parse(input);
+  if (url && !url.username && !url.password) return url.href;
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { css } from "@emotion/react";
 import { SiteLink } from "../navigation/link";
-import type { JsonValue, MediaDescriptor, ProviderRecord } from "../content/models";
+import type { JsonValue, MediaDescriptor } from "../content/models";
 import { Layout } from "../components/layouts/default";
 import { Container } from "../components/containers";
 import { Breadcrumbs } from "../components/breadcrumbs";
@@ -16,7 +16,7 @@ import { ContactSection } from "../components/contact/full-form";
 import { PracticeArchive, type PracticeSummary } from "../components/practices/practice-archive";
 import { BlogArchive, type BlogSummary } from "../components/blog-posts";
 import { ConditionsArchive } from "../components/conditions";
-import { ProviderArchive } from "../components/providers";
+import { ProviderProfileList, type ProviderViewItem } from "../components/providers/profile-list";
 import { ServiceUpdateArchive } from "../components/service-updates";
 import { Image } from "../components/media/image";
 
@@ -113,14 +113,6 @@ export function ConditionsArchiveView({ heading = "Conditions", blocks, conditio
   </Container></main></Layout>;
 }
 
-/** Provider archive card data with serializable name, retirement, and media fields. */
-export interface ProviderViewItem {
-  slug: string;
-  name?: ProviderRecord["name"];
-  retired: boolean;
-  image?: MediaDescriptor;
-  excerpt: string;
-}
 /** Providers archive heading, intro blocks, and serializable card data. */
 type ProvidersArchiveViewProps = FixedViewProps & { providers: ProviderViewItem[] };
 /** Render provider cards from shared provider summaries.
@@ -133,12 +125,7 @@ export function ProvidersArchiveView({ heading = "Meet the team", blocks, provid
     <Breadcrumbs path={[["/", "Home"], ["/providers/", "Providers"]]} css={css({ marginTop: "3em" })} />
     <div css={stylesExpandGridPadding}>
       <SectionHeader heading={<h1 css={bigHeadingStyles}>{heading}</h1>} bodyContent={blocks ? <StrapiBlocksRenderer content={blocks} /> : undefined} />
-      <ProviderArchive providers={providers.map((provider) => ({
-        slug: provider.slug || "", excerpt: provider.excerpt,
-        name: { fullName: provider.name?.fullName || "", title: provider.name?.honorific && provider.name.honorific !== "None" ? provider.name.honorific : "", degreeAbbr: provider.name?.qualificationAbbr || "" },
-        retired: provider.retired,
-        image: provider.image ? <Image image={provider.image} alt={`An image of ${provider.name?.honorific && provider.name.honorific !== "None" ? `${provider.name.honorific} ` : ""}${provider.name?.fullName || ""}`} /> : undefined,
-      }))} />
+      <ProviderProfileList providers={providers} />
     </div>
   </Container></Layout>;
 }

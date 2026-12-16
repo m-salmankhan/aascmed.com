@@ -1,0 +1,29 @@
+---
+import { WebsitePage } from '../components/pages/WebsitePage';
+import SitePage from '../layouts/SitePage.astro';
+import { getSitePage } from '../server/content/site-pages';
+import { getPageSettings, pageContentMode } from '../server/pages/common';
+import { preparePageBlocks } from '../server/pages/page-blocks';
+import { contentPaths } from '../server/pages/content';
+
+export async function getStaticPaths() {
+  return contentPaths('site-page', '/');
+}
+
+const mode = pageContentMode();
+const page = await getSitePage(Astro.params.slug || '', mode);
+if (!page) return Astro.rewrite('/404');
+const settings = await getPageSettings(mode);
+const blocks = await preparePageBlocks(page.blocks, mode);
+---
+
+<SitePage
+  pathname={Astro.url.pathname}
+  trackingSettings={settings.trackingSettings}
+  title={page.title}
+  description={page.description}
+  useTracking
+>
+  <WebsitePage client:load title={page.title} {blocks} pathname={Astro.url.pathname}
+    announcement={settings.announcement} />
+</SitePage>
