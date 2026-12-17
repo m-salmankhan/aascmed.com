@@ -112,6 +112,31 @@ test(
         'aria-current',
         'page',
       );
+      const share = page.getByRole('button', { name: 'More sharing options' });
+      const copyLink = page.getByRole('button', { name: 'Copy page link' });
+      const shareUrl = 'https://www.aascmed.com/service-updates/2026/11/notice/';
+      await page.evaluate(() => {
+        navigator.share = async ({ url }) => { document.body.dataset.sharedUrl = url; };
+      });
+      await share.press('Enter');
+      await expect(page.locator('body')).toHaveAttribute('data-shared-url', shareUrl);
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+      await copyLink.click();
+      await expect(page.getByText('Link copied.', { exact: true })).toBeVisible();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), shareUrl);
+      await page.evaluate(() => {
+        navigator.share = () => Promise.reject(new DOMException('Share cancelled', 'AbortError'));
+      });
+      await share.click();
+      await expect(page.getByText('Link copied.', { exact: true })).toBeHidden();
+      await page.evaluate(() => { navigator.share = undefined; });
+      await share.click();
+      await expect(page.getByText('Link copied.', { exact: true })).toBeVisible();
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard unavailable'));
+      });
+      await copyLink.click();
+      await expect(page.getByRole('textbox', { name: 'Page link' })).toHaveValue(shareUrl);
       await openHydrated(page, `${origin}/contact/`);
       const toggle = page.locator('.mobile-menu > summary');
       const nativeMenu = page.locator('.mobile-menu');
